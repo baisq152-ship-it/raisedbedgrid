@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.astro/
+.env
+.env.*
+coverage/
+.wrangler/
+.agents/
+skills-lock.json
+*.log
+.DS_Store
+Thumbs.db

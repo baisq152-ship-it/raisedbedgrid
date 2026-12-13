@@ -1,0 +1,385 @@
+import { useMemo, useState, type CSSProperties } from 'react';
+import { Printer, Copy, Check, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import {
+  buildSquareFootPreset,
+  calculateSquareFootPlan,
+  CROP_CATALOG,
+  formatSquareFootPlanText,
+  type CropId,
+  type SquareFootPresetId,
+} from '../core/square-foot';
+import { SOIL_SPECS, type SoilType } from '../core/standards';
+import { formatDimensionFeetInches, formatFlow, formatInches } from '../core/units';
+import { useUnitSystem } from '../lib/unit-store';
+import SquareFootSvg from './SquareFootSvg';
+
+function sliderStyle(value: number, min: number, max: number): CSSProperties {
+  const pct = ((value - min) / (max - min)) * 100;
+  return { '--slider-pct': `${Math.max(0, Math.min(100, pct))}%` } as CSSProperties;
+}
+
+export default function SquareFootWorkbench() {
+  const [unit] = useUnitSystem();
+  const [lengthFt, setLengthFt] = useState(8);
+  const [widthFt, setWidthFt] = useState(4);
+  const [soilType, setSoilType] = useState<SoilType>('loam');
+  const [dripSpacingIn, setDripSpacingIn] = useState<6 | 12>(12);
+  const [squares, setSquares] = useState<(CropId | null)[]>(() =>
+    buildSquareFootPreset(8, 4, 'classic-kitchen')
+  );
+  const [activeBrush, setActiveBrush] = useState<CropId | 'erase'>('tomato');
+  const [copied, setCopied] = useState(false);
+
+  const result = useMemo(
+    () =>
+      calculateSquareFootPlan({
+        lengthFt,
+        widthFt,
+        soilType,
+        dripSpacingIn,
+        emitterFlowGph: 0.5,
+        squares,
+      }),
+    [lengthFt, widthFt, soilType, dripSpacingIn, squares]
+  );
+
+  const handleSquareClick = (index: number) => {
+    setSquares((prev) => {
+      const next = [...prev];
+      next[index] = activeBrush === 'erase' ? null : activeBrush;
+      return next;
+    });
+  };
+
+  const applyPreset = (preset: SquareFootPresetId) => {
+    setSquares(buildSquareFootPreset(lengthFt, widthFt, preset));
+  };
+
+  const handleResize = (nextL: number, nextW: number) => {
+    setLengthFt(nextL);
+    setWidthFt(nextW);
+    setSquares(buildSquareFootPreset(nextL, nextW, 'classic-kitchen'));
+  };
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(formatSquareFootPlanText(result, unit));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Print-Only Header */}
+      <div className="print-only border-b-2 border-[#1E3A2F] pb-3 mb-4">
+        <div className="flex items-baseline justify-between">
+          <div>
+            <h1 className="font-[family-name:var(--font-display)] text-[22px] font-semibold text-[#1E3A2F]">
+              RaisedBedGrid — Square Foot &amp; Drip Alignment Map
+            </h1>
+            <p className="text-[12px] font-mono-num text-[#5A645E]">
+              {formatDimensionFeetInches(widthFt, unit)} &times;{' '}
+              {formatDimensionFeetInches(lengthFt, unit)} ({result.totalSquares} Squares) •{' '}
+              {SOIL_SPECS[soilType].label} • {formatInches(dripSpacingIn, unit)} Drip Grid
+            </p>
+          </div>
+          <div className="text-right font-mono-num text-[12px]">
+            <div className="font-semibold text-[#1C2520]">
+              {result.totalPlants} Total Plants • {result.dripLineCount} Drip Rows
+            </div>
+            <div className="text-[#5A645E]">Wetted Coverage: {result.plantWettingPct}%</div>
+          </div>
+        </div>
+      </div>
+
+      <section
+        aria-label="Square Foot Gardening Workbench"
+        className="grid grid-cols-1 lg:grid-cols-[344px_minmax(0,1fr)] gap-6 items-start"
+      >
+        <aside className="no-print rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-5 space-y-5">
+          <div className="space-y-3.5">
+            <h2 className="text-[11.5px] font-bold tracking-[0.06em] uppercase text-[#1C2520]">
+              Bed &amp; Drip Alignment
+            </h2>
+
+            <div>
+              <div className="flex items-center justify-between text-[13.5px] mb-1.5">
+                <label htmlFor="sf-len" className="font-medium text-[#1C2520]">
+                  Length:
+                </label>
+                <span className="font-mono-num font-semibold text-[#1C2520]">
+                  {lengthFt} ft ({lengthFt} sq)
+                </span>
+              </div>
+              <input
+                id="sf-len"
+                type="range"
+                min={2}
+                max={12}
+                step={1}
+                value={lengthFt}
+                style={sliderStyle(lengthFt, 2, 12)}
+                onChange={(e) => handleResize(Number(e.target.value), widthFt)}
+                className="bp-slider"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between text-[13.5px] mb-1.5">
+                <label htmlFor="sf-wid" className="font-medium text-[#1C2520]">
+                  Width:
+                </label>
+                <span className="font-mono-num font-semibold text-[#1C2520]">
+                  {widthFt} ft ({widthFt} sq)
+                </span>
+              </div>
+              <input
+                id="sf-wid"
+                type="range"
+                min={2}
+                max={4}
+                step={1}
+                value={widthFt}
+                style={sliderStyle(widthFt, 2, 4)}
+                onChange={(e) => handleResize(lengthFt, Number(e.target.value))}
+                className="bp-slider"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="sf-soil" className="block text-[13px] font-medium text-[#1C2520] mb-1.5">
+                Soil Type:
+              </label>
+              <select
+                id="sf-soil"
+                value={soilType}
+                onChange={(e) => setSoilType(e.target.value as SoilType)}
+                className="bp-select w-full rounded-[8px] border border-[#DDD7CC] px-3 py-2 text-[13.5px]"
+              >
+                <option value="sand">Sand (12&quot; Spread)</option>
+                <option value="loam">Loam (18&quot; Spread)</option>
+                <option value="clay">Clay (24&quot; Spread)</option>
+              </select>
+            </div>
+
+            <div>
+              <div className="block text-[13px] font-medium text-[#1C2520] mb-1.5">
+                Drip Alignment:
+              </div>
+              <div className="grid grid-cols-2 rounded-[8px] border border-[#DDD7CC] bg-white p-0.5">
+                {([12, 6] as (6 | 12)[]).map((sp) => (
+                  <button
+                    key={sp}
+                    type="button"
+                    onClick={() => setDripSpacingIn(sp)}
+                    className={`py-1.5 text-[12px] font-mono-num font-medium rounded-[6px] transition-colors cursor-pointer ${
+                      dripSpacingIn === sp
+                        ? 'bg-[#1E3A2F] text-white'
+                        : 'text-[#5A645E] hover:text-[#1C2520]'
+                    }`}
+                  >
+                    {sp === 12 ? '12" (1/sq)' : '6" (2/sq)'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <hr className="border-[#DDD7CC]" />
+
+          {/* Crop Brush */}
+          <div className="space-y-2.5">
+            <h2 className="text-[11.5px] font-bold tracking-[0.06em] uppercase text-[#1C2520]">
+              Crop Brush (Click Grid)
+            </h2>
+            <div className="grid grid-cols-2 gap-1.5">
+              {Object.values(CROP_CATALOG).map((crop) => (
+                <button
+                  key={crop.id}
+                  type="button"
+                  onClick={() => setActiveBrush(crop.id)}
+                  className={`flex items-center justify-between rounded-[7px] border px-2.5 py-1.5 text-[12px] transition-colors cursor-pointer ${
+                    activeBrush === crop.id
+                      ? 'border-[#1E3A2F] bg-[#1E3A2F] text-white font-semibold'
+                      : 'border-[#DDD7CC] bg-white text-[#1C2520] hover:border-[#1E3A2F]'
+                  }`}
+                >
+                  <span className="truncate">{crop.name}</span>
+                  <span className="font-mono-num text-[11px] opacity-80">{crop.perSquare}/sq</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setActiveBrush('erase')}
+                className={`col-span-2 rounded-[7px] border px-2.5 py-1.5 text-[12px] font-medium transition-colors cursor-pointer ${
+                  activeBrush === 'erase'
+                    ? 'border-[#C86D51] bg-[#C86D51] text-white'
+                    : 'border-[#DDD7CC] bg-white text-[#5A645E] hover:text-[#1C2520]'
+                }`}
+              >
+                Eraser (Clear Square)
+              </button>
+            </div>
+          </div>
+
+          {/* Quick Presets */}
+          <div className="space-y-2">
+            <div className="text-[11.5px] font-bold tracking-[0.06em] uppercase text-[#1C2520]">
+              Quick Layouts
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(
+                [
+                  ['classic-kitchen', 'Classic Kitchen'],
+                  ['salsa-bed', 'Salsa Bed'],
+                  ['salad-greens', 'Salad Greens'],
+                  ['clear', 'Clear All'],
+                ] as [SquareFootPresetId, string][]
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => applyPreset(id)}
+                  className="rounded-[7px] border border-[#DDD7CC] bg-white px-2.5 py-1.5 text-[12px] font-medium text-[#1C2520] hover:border-[#1E3A2F] transition-colors cursor-pointer"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <hr className="border-[#DDD7CC]" />
+
+          {/* Summary */}
+          <dl className="space-y-1.5 text-[13px]">
+            <div className="flex items-baseline justify-between">
+              <dt className="text-[#46504A]">• Total Plants:</dt>
+              <dd data-testid="sf-total-plants" className="font-mono-num font-semibold text-[#1C2520]">
+                {result.totalPlants}
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between">
+              <dt className="text-[#46504A]">• Wetted Plants:</dt>
+              <dd className="font-mono-num font-semibold text-[#1E3A2F]">
+                {result.plantWettingPct}%
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between">
+              <dt className="text-[#46504A]">• Drip Rows / Flow:</dt>
+              <dd className="font-mono-num font-medium text-[#1C2520]">
+                {result.dripLineCount} rows &bull; {formatFlow(result.dripGrid.totalFlowGph, unit)}
+              </dd>
+            </div>
+          </dl>
+        </aside>
+
+        {/* Right SVG Card */}
+        <div className="print-blueprint-wrapper rounded-[10px] border border-[#DDD7CC] bg-white overflow-hidden">
+          <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD7CC] bg-[#FAF9F5] px-5 py-3.5">
+            <div>
+              <h1 className="text-[14px] font-bold tracking-[0.03em] text-[#1C2520] font-mono-num uppercase">
+                Square Foot &amp; Drip Grid &bull; {widthFt}&apos; &times; {lengthFt}&apos;
+              </h1>
+              <p className="mt-0.5 text-[13px] text-[#5A645E] font-mono-num">
+                {result.totalSquares} Squares &mdash; {result.totalPlants} Plants &bull; Click any
+                square to paint crops
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-2 rounded-[8px] bg-[#1E3A2F] px-3.5 py-2 text-[13px] font-medium text-white hover:bg-[#162B23] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Print Planting Map</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center gap-2 rounded-[8px] border border-[#DDD7CC] bg-white px-3.5 py-2 text-[13px] font-medium text-[#1C2520] hover:border-[#1E3A2F] hover:text-[#1E3A2F] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-4 h-4 text-[#1E3A2F]" />
+                    <span>Copied!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4 text-[#5A645E]" />
+                    <span>Copy Crop List</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div className="print-svg-stage bg-white p-2 sm:p-3">
+            <SquareFootSvg result={result} unit={unit} onSquareClick={handleSquareClick} />
+          </div>
+        </div>
+      </section>
+
+      {/* Diagnostics */}
+      <section aria-label="Planting Diagnostics" className="no-print grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div
+          className={`rounded-[10px] border p-4 ${
+            result.dryRiskPlantsCount > 0
+              ? 'border-[#C86D51] bg-[#FDF8F6]'
+              : 'border-[#DDD7CC] bg-[#FAF9F5]'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[12.5px] font-semibold text-[#1C2520]">Root-Zone Wetting</span>
+            {result.dryRiskPlantsCount > 0 ? (
+              <AlertTriangle className="w-4 h-4 text-[#C86D51]" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-[#1E3A2F]" />
+            )}
+          </div>
+          <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
+            {result.plantWettingPct}%
+          </div>
+          <p className="mt-1 text-[12.5px] text-[#5A645E]">
+            {result.dryRiskPlantsCount > 0
+              ? `${result.dryRiskPlantsCount} plants sit outside wetting zones. Switch to 6" drip spacing.`
+              : 'Every planted stem sits inside active capillary wetting coverage.'}
+          </p>
+        </div>
+
+        <div
+          className={`rounded-[10px] border p-4 ${
+            result.tallCropShadingWarning
+              ? 'border-[#C86D51] bg-[#FDF8F6]'
+              : 'border-[#DDD7CC] bg-[#FAF9F5]'
+          }`}
+        >
+          <span className="text-[12.5px] font-semibold text-[#1C2520]">Sun &amp; Shading Check</span>
+          <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
+            {result.tallCropShadingWarning ? 'Shade Risk' : 'Clear Sun'}
+          </div>
+          <p className="mt-1 text-[12.5px] text-[#5A645E]">
+            {result.tallCropShadingWarning
+              ? 'Tall crops on the bottom (south) row may shade shorter greens behind them.'
+              : 'Tall crops are positioned on the north row to keep shorter crops sunlit.'}
+          </p>
+        </div>
+
+        <div className="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-4">
+          <span className="text-[12.5px] font-semibold text-[#1C2520]">Seed &amp; Transplant Tally</span>
+          <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
+            {result.totalPlants} plants
+          </div>
+          <p className="mt-1 text-[12.5px] text-[#5A645E]">
+            Across {result.assignedSquares} of {result.totalSquares} squares ({result.cropTallies.length}{' '}
+            crop varieties).
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+}

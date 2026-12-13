@@ -1,0 +1,60 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { CONTACT_EMAIL, SITE_URL } from '../../data/site';
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'AboutPage',
+  name: 'About RaisedBedGrid',
+  url: `${SITE_URL}/about/`,
+  description:
+    'Learn how RaisedBedGrid models raised garden bed drip irrigation wetting spread, tubing limits, and hardware checklists using public university extension standards.',
+};
+---
+
+<BaseLayout
+  title="About RaisedBedGrid | Agronomic Raised Bed & Drip Planning"
+  description="Learn how RaisedBedGrid models raised garden bed drip irrigation wetting spread, tubing limits, and hardware checklists using public university extension standards."
+  canonicalPath="/about/"
+  jsonLd={jsonLd}
+>
+  <article class="mx-auto max-w-[820px] rounded-[10px] border border-[#DDD7CC] bg-white p-6 sm:p-8 space-y-6">
+    <h1 class="font-[family-name:var(--font-display)] text-[28px] font-medium text-[#1C2520]">
+      About RaisedBedGrid
+    </h1>
+    <p class="text-[15.5px] leading-relaxed text-[#38423C]">
+      RaisedBedGrid is a free, privacy-first architectural planning suite built for home vegetable
+      gardeners, urban growers, and raised-bed builders. Every calculator runs 100% locally in your
+      browser with no accounts, no paywalls, and no server storage of your garden layouts.
+    </p>
+
+    <section class="space-y-2">
+      <h2 class="font-[family-name:var(--font-display)] text-[20px] font-medium text-[#1E3A2F]">
+        Agronomic Standards &amp; Engineering Baselines
+      </h2>
+      <p class="text-[15px] leading-relaxed text-[#38423C]">
+        Our wetting-area overlap model and 1/4-inch lateral run limits are grounded in public
+        university extension publications, including Colorado State University (CSU) Extension
+        drip-irrigation guides and USDA soil texture intake rates:
+      </p>
+      <ul class="list-disc pl-5 space-y-1.5 text-[15px] text-[#38423C]">
+        <li>Soil lateral wetting diameters: Sand (12 in), Loam (18 in), Clay (24 in).</li>
+        <li>1/4-inch micro-tubing friction limits: max 30 ft run length and 30 GPH per lateral.</li>
+        <li>Standardized 25 PSI pressure regulation and 200-mesh filtration for municipal hose bibs.</li>
+        <li>True US nominal-to-actual lumber dimensions (e.g., 2&times;12 cedar = 1.5 in &times; 11.25 in).</li>
+      </ul>
+    </section>
+
+    <section class="space-y-2">
+      <h2 class="font-[family-name:var(--font-display)] text-[20px] font-medium text-[#1E3A2F]">
+        Contact &amp; Feedback
+      </h2>
+      <p class="text-[15px] leading-relaxed text-[#38423C]">
+        Have a suggestion for an irrigation preset or hardware specification? Reach us anytime at{' '}
+        <a href={`mailto:${CONTACT_EMAIL}`} class="text-[#1E3A2F] font-medium underline">
+          {CONTACT_EMAIL}
+        </a>.
+      </p>
+    </section>
+  </article>
+</BaseLayout>

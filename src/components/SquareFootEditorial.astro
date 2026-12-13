@@ -1,0 +1,137 @@
+---
+import { TOOL_ROUTES } from '../data/routes';
+
+export const SQUARE_FOOT_FAQS = [
+  {
+    question: 'How do 1/4-inch drip lines align with a 12-inch Square Foot Gardening grid?',
+    answer:
+      'Running one 1/4-inch drip lateral down the center of each 12-inch row (at 6 inches, 18 inches, 30 inches, and 42 inches across a 4-foot bed) places an emitter directly inside every 12-inch square in loam or clay soil.',
+  },
+  {
+    question: 'When do I need two drip lines per square foot (6-inch spacing)?',
+    answer:
+      'Use 6-inch emitter spacing whenever planting 16-per-square root crops (carrots, radishes) in fast-draining sandy soil or fresh coarse Mel’s Mix, where lateral wetting spread narrows to 12 inches.',
+  },
+  {
+    question: 'Where should tall crops like tomatoes and trellised cucumbers go in a raised bed?',
+    answer:
+      'In the Northern Hemisphere, always plant tall crops along the north (top) row of the bed so they receive full sun without casting afternoon shade over shorter lettuce, spinach, and root squares.',
+  },
+  {
+    question: 'How many plants fit in one square foot of a raised bed?',
+    answer:
+      'Mel Bartholomew’s classic spacing rules divide each 12-inch square into 1 extra-large plant (tomato, pepper), 4 medium plants (lettuce, basil), 9 compact plants (bush beans, spinach), or 16 small root crops (carrots, radishes).',
+  },
+  {
+    question: 'Should I use 0.5 GPH or 1.0 GPH emitters for dense 16-per-square seedbeds?',
+    answer:
+      'In loam or Mel’s Mix, 0.5 GPH emitters at 6-inch or 12-inch spacing deliver gentle capillary moisture without washing tiny carrot seeds out of their furrows.',
+  },
+];
+
+const companionTools = TOOL_ROUTES.filter((r) => r.href !== '/square-foot-grid/');
+---
+
+<article class="no-print mt-12 space-y-10 border-t border-[#DDD7CC] pt-10">
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+    <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+      <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+        Aligning Drip Rows with 12&quot; Planting Squares
+      </h2>
+      <div class="mt-3 space-y-3 text-[15px] leading-relaxed text-[#38423C] max-w-[65ch]">
+        <p>
+          Square Foot Gardening packs up to 16 stems into a single 12&quot; &times; 12&quot; cell.
+          Click any square in the interactive blueprint above to assign crops and verify in real
+          time whether your drip emitter overlap reaches outer corner seedlings.
+        </p>
+        <p>
+          Hollow terracotta-ringed dots warn that outer stems fall outside the soil&apos;s wetting
+          radius—switch from 12&quot; (1 line/sq) to 6&quot; (2 lines/sq) to restore 100% wetting.
+        </p>
+      </div>
+    </section>
+
+    <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+      <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+        1 / 4 / 9 / 16 Crop Density Reference
+      </h2>
+      <div class="mt-4 overflow-x-auto rounded-[8px] border border-[#DDD7CC] bg-white">
+        <table class="w-full text-left border-collapse text-[13.5px]">
+          <thead>
+            <tr class="border-b border-[#DDD7CC] bg-[#FAF9F5] text-[#5A645E]">
+              <th class="py-2 px-3 font-semibold">Density</th>
+              <th class="py-2 px-3 font-semibold">Spacing</th>
+              <th class="py-2 px-3 font-semibold">Example Crops</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[#DDD7CC]/70 text-[#1C2520]">
+            <tr>
+              <td class="py-2 px-3 font-mono-num font-semibold">1 / sq</td>
+              <td class="py-2 px-3 font-mono-num">12&quot;</td>
+              <td class="py-2 px-3">Tomato, Bell Pepper, Broccoli</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-mono-num font-semibold">4 / sq</td>
+              <td class="py-2 px-3 font-mono-num">6&quot;</td>
+              <td class="py-2 px-3">Head Lettuce, Sweet Basil, Swiss Chard</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-mono-num font-semibold">9 / sq</td>
+              <td class="py-2 px-3 font-mono-num">4&quot;</td>
+              <td class="py-2 px-3">Bush Beans, Spinach, Beets</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-mono-num font-semibold">16 / sq</td>
+              <td class="py-2 px-3 font-mono-num">3&quot;</td>
+              <td class="py-2 px-3">Carrots, Radishes, Green Onions</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+    <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+      Frequently Asked Questions
+    </h2>
+    <div class="mt-4 divide-y divide-[#DDD7CC]">
+      {
+        SQUARE_FOOT_FAQS.map((faq) => (
+          <details class="group py-4 first:pt-2 last:pb-2" open>
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-[15.5px] font-semibold text-[#1C2520]">
+              <span>{faq.question}</span>
+              <span class="font-mono-num text-[13px] text-[#5A645E] group-open:rotate-45 transition-transform">
+                +
+              </span>
+            </summary>
+            <p class="mt-2 text-[14.5px] leading-relaxed text-[#38423C] max-w-[75ch]">
+              {faq.answer}
+            </p>
+          </details>
+        ))
+      }
+    </div>
+  </section>
+
+  <section>
+    <h2 class="font-[family-name:var(--font-display)] text-[20px] font-medium text-[#1C2520] mb-4">
+      Explore More RaisedBedGrid Tools
+    </h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      {
+        companionTools.map((tool) => (
+          <a
+            href={tool.href}
+            class="group rounded-[10px] border border-[#DDD7CC] bg-white p-4 hover:border-[#1E3A2F] transition-colors"
+          >
+            <div class="text-[14px] font-semibold text-[#1E3A2F] group-hover:underline">
+              {tool.navLabel}
+            </div>
+            <p class="mt-1.5 text-[12.5px] leading-snug text-[#5A645E]">{tool.description}</p>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+</article>

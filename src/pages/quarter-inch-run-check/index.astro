@@ -1,0 +1,39 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import RunCheckWorkbench from '../../components/RunCheckWorkbench';
+import RunCheckEditorial, { RUN_CHECK_FAQS } from '../../components/RunCheckEditorial.astro';
+import { TOOL_ROUTES } from '../../data/routes';
+import { SITE_URL } from '../../data/site';
+
+const meta = TOOL_ROUTES[1];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: '1/4" Drip Tubing Max Length & Pressure Check',
+    url: `${SITE_URL}${meta.href}`,
+    applicationCategory: 'UtilityApplication',
+    operatingSystem: 'Any',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    description: meta.description,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: RUN_CHECK_FAQS.map((faq) => ({
+      '@type': 'Question',
+      name: faq.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: faq.answer,
+      },
+    })),
+  },
+];
+---
+
+<BaseLayout title={meta.title} description={meta.description} canonicalPath={meta.href} jsonLd={jsonLd}>
+  <RunCheckWorkbench client:load />
+  <RunCheckEditorial />
+</BaseLayout>

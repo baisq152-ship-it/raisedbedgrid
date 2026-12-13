@@ -1,0 +1,351 @@
+import { PARTS_CATALOG, type PartId } from '../data/parts-catalog';
+import { SITE_URL } from '../data/site';
+import type { UnitSystem } from '../lib/unit-store';
+import { calculateDripGrid, type EmitterFlowGph, type EmitterSpacingIn } from './drip-grid';
+import { GALLONS_PER_SQFT_INCH, type SoilType } from './standards';
+import {
+  formatDepthInches,
+  formatDimensionFeetInches,
+  formatFlow,
+  formatPrecipRate,
+  formatTubingLength,
+  formatVolumeGallons,
+} from './units';
+
+export type MainlineSizeIn = 0.5 | 0.75;
+
+export interface ZoneBedInput {
+  id: string;
+  name: string;
+  lengthFt: number;
+  widthFt: number;
+  soilType: SoilType;
+  emitterSpacingIn: EmitterSpacingIn;
+  emitterFlowGph: EmitterFlowGph;
+}
+
+export interface ZoneRuntimeInput {
+  spigotGpm: number;
+  mainlineSizeIn: MainlineSizeIn;
+  weeklyTargetInches: number;
+  wateringDaysPerWeek: number;
+  beds: ZoneBedInput[];
+}
+
+export interface ZoneBedBreakdown {
+  id: string;
+  name: string;
+  lengthFt: number;
+  widthFt: number;
+  soilType: SoilType;
+  emitterSpacingIn: EmitterSpacingIn;
+  emitterFlowGph: EmitterFlowGph;
+  areaSqFt: number;
+  emitterCount: number;
+  flowGph: number;
+  applicationRateInPerHr: number;
+  minutesPerSession: number;
+  weeklyGallons: number;
+}
+
+export interface ZoneScheduleDay {
+  day: string;
+  shortDay: string;
+  active: boolean;
+  minutes: number;
+}
+
+export type ZoneStatus = 'ok' | 'near-limit' | 'split-required';
+
+export interface ZoneAdvisory {
+  code: 'ZONE_SPLIT_REQUIRED' | 'NEAR_CAPACITY_LIMIT' | 'HYDROZONE_MISMATCH';
+  severity: 'warning' | 'danger';
+  title: string;
+  message: string;
+}
+
+export interface ZoneBomItem {
+  partId: PartId;
+  name: string;
+  shortName: string;
+  quantity: number;
+  unit: 'ft' | 'pcs' | 'unit';
+  unitPriceUsd: number;
+  lineTotalUsd: number;
+}
+
+export interface ZoneRuntimeResult {
+  input: ZoneRuntimeInput;
+  beds: ZoneBedBreakdown[];
+  totalAreaSqFt: number;
+  totalEmitters: number;
+  totalZoneFlowGph: number;
+  totalZoneFlowGpm: number;
+  spigotCapacityGph: number;
+  safeSpigotBudgetGph: number;
+  mainlineCapacityGph: number;
+  limitingCapacityGph: number;
+  limitingFactor: 'mainline' | 'spigot';
+  utilizationPct: number;
+  zoneStatus: ZoneStatus;
+  recommendedZoneCount: number;
+  avgApplicationRateInPerHr: number;
+  zoneMinutesPerSession: number;
+  weeklyTotalGallons: number;
+  hydrozoneMismatch: boolean;
+  scheduleDays: ZoneScheduleDay[];
+  advisories: ZoneAdvisory[];
+  bom: ZoneBomItem[];
+  estimatedCostUsd: number;
+}
+
+const WEEKDAYS: { day: string; shortDay: string }[] = [
+  { day: 'Monday', shortDay: 'MON' },
+  { day: 'Tuesday', shortDay: 'TUE' },
+  { day: 'Wednesday', shortDay: 'WED' },
+  { day: 'Thursday', shortDay: 'THU' },
+  { day: 'Friday', shortDay: 'FRI' },
+  { day: 'Saturday', shortDay: 'SAT' },
+  { day: 'Sunday', shortDay: 'SUN' },
+];
+
+const DAY_PATTERNS: Record<number, number[]> = {
+  1: [0],
+  2: [0, 3],
+  3: [0, 2, 4],
+  4: [0, 2, 4, 6],
+  5: [0, 1, 3, 4, 6],
+  6: [0, 1, 2, 3, 4, 5],
+  7: [0, 1, 2, 3, 4, 5, 6],
+};
+
+function clamp(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.min(max, Math.max(min, value));
+}
+
+export function calculateZoneRuntime(rawInput: ZoneRuntimeInput): ZoneRuntimeResult {
+  const safeBedsInput: ZoneBedInput[] =
+    rawInput.beds && rawInput.beds.length > 0
+      ? rawInput.beds.slice(0, 8)
+      : [
+          {
+            id: 'bed-1',
+            name: 'Raised Bed 1',
+            lengthFt: 8,
+            widthFt: 4,
+            soilType: 'loam',
+            emitterSpacingIn: 12,
+            emitterFlowGph: 0.5,
+          },
+        ];
+
+  const input: ZoneRuntimeInput = {
+    spigotGpm: clamp(rawInput.spigotGpm, 1.5, 15),
+    mainlineSizeIn: rawInput.mainlineSizeIn === 0.75 ? 0.75 : 0.5,
+    weeklyTargetInches: clamp(rawInput.weeklyTargetInches, 0.25, 3.0),
+    wateringDaysPerWeek: Math.round(clamp(rawInput.wateringDaysPerWeek, 1, 7)),
+    beds: safeBedsInput,
+  };
+
+  const depthPerSessionIn = input.weeklyTargetInches / input.wateringDaysPerWeek;
+
+  const beds: ZoneBedBreakdown[] = input.beds.map((bed, idx) => {
+    const grid = calculateDripGrid({
+      lengthFt: bed.lengthFt,
+      widthFt: bed.widthFt,
+      heightIn: 12,
+      soilType: bed.soilType,
+      emitterSpacingIn: bed.emitterSpacingIn,
+      emitterFlowGph: bed.emitterFlowGph,
+    });
+
+    const areaSqFt = grid.interiorAreaSqFt;
+    const flowGph = grid.totalFlowGph;
+    // Application rate (in/hr) = GPH / (Area sq ft * 0.623377)
+    const applicationRateInPerHr = Number(
+      (flowGph / Math.max(0.5, areaSqFt * GALLONS_PER_SQFT_INCH)).toFixed(2)
+    );
+    const minutesPerSession = Math.max(
+      1,
+      Math.round((depthPerSessionIn / Math.max(0.05, applicationRateInPerHr)) * 60)
+    );
+    const weeklyGallons = Number(
+      (areaSqFt * input.weeklyTargetInches * GALLONS_PER_SQFT_INCH).toFixed(1)
+    );
+
+    return {
+      id: bed.id || `bed-${idx + 1}`,
+      name: bed.name?.trim() || `Bed ${idx + 1}`,
+      lengthFt: grid.input.lengthFt,
+      widthFt: grid.input.widthFt,
+      soilType: grid.input.soilType,
+      emitterSpacingIn: grid.input.emitterSpacingIn,
+      emitterFlowGph: grid.input.emitterFlowGph,
+      areaSqFt,
+      emitterCount: grid.totalEmitters,
+      flowGph,
+      applicationRateInPerHr,
+      minutesPerSession,
+      weeklyGallons,
+    };
+  });
+
+  const totalAreaSqFt = Number(beds.reduce((s, b) => s + b.areaSqFt, 0).toFixed(2));
+  const totalEmitters = beds.reduce((s, b) => s + b.emitterCount, 0);
+  const totalZoneFlowGph = Number(beds.reduce((s, b) => s + b.flowGph, 0).toFixed(2));
+  const totalZoneFlowGpm = Number((totalZoneFlowGph / 60).toFixed(2));
+
+  const spigotCapacityGph = Number((input.spigotGpm * 60).toFixed(1));
+  // Keep <= 75% of raw spigot capacity to preserve dynamic pressure under load
+  const safeSpigotBudgetGph = Number((spigotCapacityGph * 0.75).toFixed(1));
+  const mainlineCapacityGph = input.mainlineSizeIn === 0.75 ? 480 : 200;
+
+  const limitingCapacityGph = Math.min(safeSpigotBudgetGph, mainlineCapacityGph);
+  const limitingFactor: 'mainline' | 'spigot' =
+    mainlineCapacityGph <= safeSpigotBudgetGph ? 'mainline' : 'spigot';
+
+  const utilizationPct = Number(
+    ((totalZoneFlowGph / Math.max(1, limitingCapacityGph)) * 100).toFixed(1)
+  );
+
+  let zoneStatus: ZoneStatus = 'ok';
+  if (totalZoneFlowGph > limitingCapacityGph) {
+    zoneStatus = 'split-required';
+  } else if (utilizationPct >= 80) {
+    zoneStatus = 'near-limit';
+  }
+
+  const recommendedZoneCount = Math.max(1, Math.ceil(totalZoneFlowGph / limitingCapacityGph));
+
+  const avgApplicationRateInPerHr = Number(
+    (totalZoneFlowGph / Math.max(0.5, totalAreaSqFt * GALLONS_PER_SQFT_INCH)).toFixed(2)
+  );
+  const zoneMinutesPerSession = Math.max(
+    1,
+    Math.round((depthPerSessionIn / Math.max(0.05, avgApplicationRateInPerHr)) * 60)
+  );
+  const weeklyTotalGallons = Number(
+    (totalAreaSqFt * input.weeklyTargetInches * GALLONS_PER_SQFT_INCH).toFixed(1)
+  );
+
+  const rates = beds.map((b) => b.applicationRateInPerHr);
+  const minRate = Math.min(...rates);
+  const maxRate = Math.max(...rates);
+  const hydrozoneMismatch = beds.length > 1 && maxRate / Math.max(0.05, minRate) > 1.5;
+
+  const activeIndices = DAY_PATTERNS[input.wateringDaysPerWeek] ?? DAY_PATTERNS[4];
+  const scheduleDays: ZoneScheduleDay[] = WEEKDAYS.map((d, idx) => {
+    const active = activeIndices.includes(idx);
+    return {
+      day: d.day,
+      shortDay: d.shortDay,
+      active,
+      minutes: active ? zoneMinutesPerSession : 0,
+    };
+  });
+
+  const advisories: ZoneAdvisory[] = [];
+  if (zoneStatus === 'split-required') {
+    advisories.push({
+      code: 'ZONE_SPLIT_REQUIRED',
+      severity: 'danger',
+      title: `Split Into ${recommendedZoneCount} Irrigation Zones`,
+      message: `Zone demand (${totalZoneFlowGph} GPH) exceeds the ${limitingCapacityGph} GPH ${limitingFactor} capacity. Split into ${recommendedZoneCount} timed zones or upgrade to 3/4" mainline.`,
+    });
+  } else if (zoneStatus === 'near-limit') {
+    advisories.push({
+      code: 'NEAR_CAPACITY_LIMIT',
+      severity: 'warning',
+      title: 'Approaching Zone Flow Limit',
+      message: `Zone uses ${utilizationPct}% of your ${limitingCapacityGph} GPH ${limitingFactor} budget. Leave headroom for future beds.`,
+    });
+  }
+
+  if (hydrozoneMismatch) {
+    advisories.push({
+      code: 'HYDROZONE_MISMATCH',
+      severity: 'warning',
+      title: 'Hydrozone Application Rate Mismatch',
+      message: `Fastest bed applies ${maxRate.toFixed(2)} in/hr vs ${minRate.toFixed(2)} in/hr in slowest bed. Match emitter spacing/GPH or add inline shutoffs.`,
+    });
+  }
+
+  const trunkLengthFt = Math.max(15, beds.length * 10 + 10);
+  const bomSpecs: { partId: PartId; quantity: number }[] = [
+    { partId: 'hose-timer-single-zone', quantity: 1 },
+    { partId: 'inline-filter-200mesh', quantity: 1 },
+    { partId: 'pressure-regulator-25psi', quantity: 1 },
+    { partId: 'fht-to-poly-adapter', quantity: 1 },
+    { partId: 'poly-manifold-half-in', quantity: trunkLengthFt },
+    { partId: 'mainline-tee-half-in', quantity: Math.max(1, beds.length) },
+    { partId: 'shutoff-valve-half-in', quantity: beds.length },
+  ];
+
+  const bom: ZoneBomItem[] = bomSpecs.map(({ partId, quantity }) => {
+    const part = PARTS_CATALOG[partId];
+    return {
+      partId,
+      name: part.name,
+      shortName: part.shortName,
+      quantity,
+      unit: part.unit,
+      unitPriceUsd: part.unitPriceUsd,
+      lineTotalUsd: Number((quantity * part.unitPriceUsd).toFixed(2)),
+    };
+  });
+
+  const estimatedCostUsd = Number(
+    bom.reduce((sum, item) => sum + item.lineTotalUsd, 0).toFixed(2)
+  );
+
+  return {
+    input,
+    beds,
+    totalAreaSqFt,
+    totalEmitters,
+    totalZoneFlowGph,
+    totalZoneFlowGpm,
+    spigotCapacityGph,
+    safeSpigotBudgetGph,
+    mainlineCapacityGph,
+    limitingCapacityGph,
+    limitingFactor,
+    utilizationPct,
+    zoneStatus,
+    recommendedZoneCount,
+    avgApplicationRateInPerHr,
+    zoneMinutesPerSession,
+    weeklyTotalGallons,
+    hydrozoneMismatch,
+    scheduleDays,
+    advisories,
+    bom,
+    estimatedCostUsd,
+  };
+}
+
+export function formatZoneScheduleText(result: ZoneRuntimeResult, unit: UnitSystem): string {
+  const activeDays = result.scheduleDays
+    .filter((d) => d.active)
+    .map((d) => d.shortDay)
+    .join(', ');
+
+  const lines = [
+    `RaisedBedGrid — Zone GPH & Drip Timer Schedule`,
+    `Zone Summary: ${result.beds.length} Beds | ${result.totalEmitters} Emitters | ${formatFlow(result.totalZoneFlowGph, unit)}`,
+    `Timer Setting: ${result.zoneMinutesPerSession} min/session on ${activeDays}`,
+    `Weekly Target: ${formatDepthInches(result.input.weeklyTargetInches, unit)} (${formatVolumeGallons(result.weeklyTotalGallons, unit)}/week) | Avg Rate: ${formatPrecipRate(result.avgApplicationRateInPerHr, unit)}`,
+    ``,
+    `BEDS IN ZONE:`,
+    ...result.beds.map(
+      (b) =>
+        `- ${b.name} (${formatDimensionFeetInches(b.widthFt, unit)} × ${formatDimensionFeetInches(b.lengthFt, unit)}): ${formatFlow(b.flowGph, unit)} | ${b.minutesPerSession} min/session`
+    ),
+    ``,
+    `Mainline Trunk: ${formatTubingLength(Math.max(15, result.beds.length * 10 + 10), unit)} (${result.input.mainlineSizeIn}" Poly)`,
+    `Generated free at ${SITE_URL}/zone-gph-runtime/`,
+  ];
+
+  return lines.join('\n');
+}

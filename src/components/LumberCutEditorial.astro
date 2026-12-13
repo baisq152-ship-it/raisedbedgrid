@@ -1,0 +1,119 @@
+---
+import { TOOL_ROUTES } from '../data/routes';
+
+export const LUMBER_CUT_FAQS = [
+  {
+    question: 'Why does a 2×6 cedar board actually measure 1.5 inches by 5.5 inches?',
+    answer:
+      'US dimensional lumber is named by its rough-sawn size before kiln drying and planing. A nominal 2×6 planes down to 1.5" × 5.5", and a 2×12 planes down to 1.5" × 11.25". Our cut list uses true milled dimensions so your butt-joint end boards fit flush.',
+  },
+  {
+    question: 'What is the difference between Butt-Joint and 4×4 Corner Post joinery?',
+    answer:
+      'In a butt-joint bed, the long side boards run the full 96 inches and the short end boards tuck inside (48" - 3" = 45"). In flush 4×4 corner-post joinery, the 3.5" × 3.5" posts sit on the exterior corners, shortening both side and end cuts by 7 inches.',
+  },
+  {
+    question: 'Do I need mid-wall braces on an 8-foot raised garden bed?',
+    answer:
+      'Yes. Wet soil exerts significant outward hydrostatic pressure. Adding a pair of 4×4 center cleats (or a threaded cross-rod) at the 4-foot midpoint prevents cedar walls from bowing outward over time.',
+  },
+  {
+    question: 'Why does the optimizer reserve 1/8 inch for saw kerf?',
+    answer:
+      'A standard 10-inch miter or circular saw blade removes roughly 0.125 inches (1/8") of wood per cut. Including kerf ensures two 45-inch end cuts still fit cleanly inside a single 96-inch stock board.',
+  },
+  {
+    question: 'Is pressure-treated lumber safe for vegetable raised beds?',
+    answer:
+      'Modern ACQ copper-treated pine is generally considered low-leach, but most organic growers prefer naturally rot-resistant Western Red Cedar, Redwood, or untreated Douglas Fir paired with exterior ceramic-coated screws.',
+  },
+];
+
+const companionTools = TOOL_ROUTES.filter((r) => r.href !== '/lumber-cut/');
+---
+
+<article class="no-print mt-12 space-y-10 border-t border-[#DDD7CC] pt-10">
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+    <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+      <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+        Zero-Waste Board Nesting
+      </h2>
+      <div class="mt-3 space-y-3 text-[15px] leading-relaxed text-[#38423C] max-w-[65ch]">
+        <p>
+          For a classic 4&apos; &times; 8&apos; two-tier bed using 2&times;6 cedar, four 96&quot;
+          side boards come straight off four 8-foot boards with zero cuts. The four 45&quot; end
+          boards nest two per 8-foot stock board, leaving a tidy 5.9&quot; offcut per board for
+          &gt;96% material yield.
+        </p>
+      </div>
+    </section>
+
+    <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+      <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+        US Nominal vs. Actual Lumber Sizes
+      </h2>
+      <div class="mt-4 overflow-x-auto rounded-[8px] border border-[#DDD7CC] bg-white">
+        <table class="w-full text-left border-collapse text-[13.5px]">
+          <thead>
+            <tr class="border-b border-[#DDD7CC] bg-[#FAF9F5] text-[#5A645E]">
+              <th class="py-2 px-3 font-semibold">Nominal</th>
+              <th class="py-2 px-3 font-semibold">Actual (in)</th>
+              <th class="py-2 px-3 font-semibold">Actual (mm)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[#DDD7CC]/70 font-mono-num text-[#1C2520]">
+            <tr><td class="py-2 px-3 font-semibold">2&times;6</td><td class="py-2 px-3">1.5&quot; &times; 5.5&quot;</td><td class="py-2 px-3">38 &times; 140 mm</td></tr>
+            <tr><td class="py-2 px-3 font-semibold">2&times;8</td><td class="py-2 px-3">1.5&quot; &times; 7.25&quot;</td><td class="py-2 px-3">38 &times; 184 mm</td></tr>
+            <tr><td class="py-2 px-3 font-semibold">2&times;10</td><td class="py-2 px-3">1.5&quot; &times; 9.25&quot;</td><td class="py-2 px-3">38 &times; 235 mm</td></tr>
+            <tr><td class="py-2 px-3 font-semibold">2&times;12</td><td class="py-2 px-3">1.5&quot; &times; 11.25&quot;</td><td class="py-2 px-3">38 &times; 286 mm</td></tr>
+            <tr><td class="py-2 px-3 font-semibold">4&times;4</td><td class="py-2 px-3">3.5&quot; &times; 3.5&quot;</td><td class="py-2 px-3">89 &times; 89 mm</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+    <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+      Frequently Asked Questions
+    </h2>
+    <div class="mt-4 divide-y divide-[#DDD7CC]">
+      {
+        LUMBER_CUT_FAQS.map((faq) => (
+          <details class="group py-4 first:pt-2 last:pb-2" open>
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-[15.5px] font-semibold text-[#1C2520]">
+              <span>{faq.question}</span>
+              <span class="font-mono-num text-[13px] text-[#5A645E] group-open:rotate-45 transition-transform">
+                +
+              </span>
+            </summary>
+            <p class="mt-2 text-[14.5px] leading-relaxed text-[#38423C] max-w-[75ch]">
+              {faq.answer}
+            </p>
+          </details>
+        ))
+      }
+    </div>
+  </section>
+
+  <section>
+    <h2 class="font-[family-name:var(--font-display)] text-[20px] font-medium text-[#1C2520] mb-4">
+      Explore More RaisedBedGrid Tools
+    </h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      {
+        companionTools.map((tool) => (
+          <a
+            href={tool.href}
+            class="group rounded-[10px] border border-[#DDD7CC] bg-white p-4 hover:border-[#1E3A2F] transition-colors"
+          >
+            <div class="text-[14px] font-semibold text-[#1E3A2F] group-hover:underline">
+              {tool.navLabel}
+            </div>
+            <p class="mt-1.5 text-[12.5px] leading-snug text-[#5A645E]">{tool.description}</p>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+</article>

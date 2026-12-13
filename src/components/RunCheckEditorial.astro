@@ -1,0 +1,165 @@
+---
+import { TOOL_ROUTES } from '../data/routes';
+
+export const RUN_CHECK_FAQS = [
+  {
+    question: 'Why is 30 feet the standard maximum length for 1/4-inch drip emitter tubing?',
+    answer:
+      'Standard 1/4-inch micro-tubing has an inside diameter of only 0.170 inches. Beyond 30 feet (or 30 GPH total flow), turbulent Hazen-Williams friction loss rises sharply, starving emitters at the tail end of the bed.',
+  },
+  {
+    question: 'How does center-feeding a 1/4-inch drip line double my safe bed length?',
+    answer:
+      'Connecting a 1/2-inch poly tee to the middle of a 40-foot lateral splits water equally left and right into two 20-foot branches. Because friction loss scales roughly with flow to the 1.85 power, halving branch flow cuts pressure drop by more than 70%.',
+  },
+  {
+    question: 'When should I upgrade to pressure-compensating (PC) 1/4-inch drip line?',
+    answer:
+      'Use PC emitter tubing whenever your raised bed sits on a slope greater than 2 feet, runs longer than 20 feet with 1.0 GPH emitters, or requires identical watering across head and tail plants.',
+  },
+  {
+    question: 'What happens if my tail pressure drops below 10 to 12 PSI?',
+    answer:
+      'Non-PC emitters lose flow proportional to the square root of pressure, creating stunted plants at the far end of the bed. Most PC diaphragms also drop out of regulation below 10 PSI.',
+  },
+  {
+    question: 'Can I run 2.0 GPH emitters on 1/4-inch tubing for 25 feet?',
+    answer:
+      'Only at wide spacing (18 inches or more). At 6-inch or 12-inch spacing, 2.0 GPH emitters quickly exceed the 30 GPH micro-tubing limit and require 1/2-inch dripline instead.',
+  },
+];
+
+const companionTools = TOOL_ROUTES.filter((r) => r.href !== '/quarter-inch-run-check/');
+---
+
+<article class="no-print mt-12 space-y-10 border-t border-[#DDD7CC] pt-10">
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+    <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+      <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+        How to Read Your Hydraulic Profile
+      </h2>
+      <div class="mt-3 space-y-3 text-[15px] leading-relaxed text-[#38423C] max-w-[65ch]">
+        <p>
+          The upper diagram shows how water enters your 1/4-inch lateral from the 1/2-inch poly
+          manifold. Blue circles indicate healthy operating pressure (&ge;12 PSI), while terracotta
+          circles flag emitters experiencing excessive friction drop or over-length runs.
+        </p>
+        <p>
+          The lower XY chart integrates Hazen-Williams friction loss segment by segment along the
+          branch plus hydrostatic elevation head (0.433 PSI per vertical foot). Keep the curve above
+          the dashed 12 PSI floor and left of the 30 ft CSU vertical marker.
+        </p>
+      </div>
+    </section>
+
+    <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+      <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+        CSU 1/4&quot; Micro-Tubing Reference Limits
+      </h2>
+      <div class="mt-4 overflow-x-auto rounded-[8px] border border-[#DDD7CC] bg-white">
+        <table class="w-full text-left border-collapse text-[13.5px]">
+          <thead>
+            <tr class="border-b border-[#DDD7CC] bg-[#FAF9F5] text-[#5A645E]">
+              <th class="py-2 px-3 font-semibold">Emitter Flow</th>
+              <th class="py-2 px-3 font-semibold">6&quot; Spacing Max</th>
+              <th class="py-2 px-3 font-semibold">12&quot; Spacing Max</th>
+              <th class="py-2 px-3 font-semibold">18&quot; Spacing Max</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[#DDD7CC]/70 font-mono-num text-[#1C2520]">
+            <tr>
+              <td class="py-2 px-3 font-sans font-medium">0.5 GPH</td>
+              <td class="py-2 px-3">30 ft (30 GPH)</td>
+              <td class="py-2 px-3">30 ft (15 GPH)</td>
+              <td class="py-2 px-3">30 ft (10 GPH)</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-sans font-medium">1.0 GPH</td>
+              <td class="py-2 px-3">15 ft (30 GPH)</td>
+              <td class="py-2 px-3">30 ft (30 GPH)</td>
+              <td class="py-2 px-3">30 ft (20 GPH)</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-sans font-medium">2.0 GPH</td>
+              <td class="py-2 px-3">7.5 ft (30 GPH)</td>
+              <td class="py-2 px-3">15 ft (30 GPH)</td>
+              <td class="py-2 px-3">22.5 ft (30 GPH)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="rounded-[10px] border border-[#DDD7CC] bg-white p-6">
+    <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+      Real-World Hydraulic Case Studies
+    </h2>
+    <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="rounded-[8px] border border-[#DDD7CC] bg-[#FAF9F5] p-5">
+        <h3 class="text-[16px] font-semibold text-[#1E3A2F]">
+          Case 1: 40-Foot Fence Planter Fixed with Center-Feed
+        </h3>
+        <p class="mt-2 text-[14.5px] leading-relaxed text-[#38423C]">
+          A 40 ft perimeter bed wired as a single end-feed 12&quot; / 0.5 GPH run fails the 30 ft
+          CSU limit. Moving the 1/2&quot; manifold tee to the 20 ft midpoint cuts each branch to
+          20 ft and 10.0 GPH, keeping tail pressure above 24 PSI.
+        </p>
+      </div>
+      <div class="rounded-[8px] border border-[#DDD7CC] bg-[#FAF9F5] p-5">
+        <h3 class="text-[16px] font-semibold text-[#1E3A2F]">
+          Case 2: Terraced Uphill Bed (+4 ft Elevation Gain)
+        </h3>
+        <p class="mt-2 text-[14.5px] leading-relaxed text-[#38423C]">
+          Pumping water 4 ft uphill consumes 1.73 PSI purely in gravity head. Switching from
+          non-PC tubing to Pressure-Compensating (PC) 0.5 GPH emitters keeps head-to-tail flow
+          variation at 0% instead of starving the upper terrace.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+    <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+      Frequently Asked Questions
+    </h2>
+    <div class="mt-4 divide-y divide-[#DDD7CC]">
+      {
+        RUN_CHECK_FAQS.map((faq) => (
+          <details class="group py-4 first:pt-2 last:pb-2" open>
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-[15.5px] font-semibold text-[#1C2520]">
+              <span>{faq.question}</span>
+              <span class="font-mono-num text-[13px] text-[#5A645E] group-open:rotate-45 transition-transform">
+                +
+              </span>
+            </summary>
+            <p class="mt-2 text-[14.5px] leading-relaxed text-[#38423C] max-w-[75ch]">
+              {faq.answer}
+            </p>
+          </details>
+        ))
+      }
+    </div>
+  </section>
+
+  <section>
+    <h2 class="font-[family-name:var(--font-display)] text-[20px] font-medium text-[#1C2520] mb-4">
+      Explore More RaisedBedGrid Tools
+    </h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      {
+        companionTools.map((tool) => (
+          <a
+            href={tool.href}
+            class="group rounded-[10px] border border-[#DDD7CC] bg-white p-4 hover:border-[#1E3A2F] transition-colors"
+          >
+            <div class="text-[14px] font-semibold text-[#1E3A2F] group-hover:underline">
+              {tool.navLabel}
+            </div>
+            <p class="mt-1.5 text-[12.5px] leading-snug text-[#5A645E]">{tool.description}</p>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+</article>

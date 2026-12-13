@@ -1,0 +1,565 @@
+import { useMemo, useState, type CSSProperties } from 'react';
+import {
+  Printer,
+  Copy,
+  Check,
+  Plus,
+  Trash2,
+  AlertTriangle,
+  CheckCircle2,
+} from 'lucide-react';
+import {
+  calculateZoneRuntime,
+  formatZoneScheduleText,
+  type MainlineSizeIn,
+  type ZoneBedInput,
+  type ZoneRuntimeInput,
+} from '../core/zone-runtime';
+import type { EmitterFlowGph, EmitterSpacingIn } from '../core/drip-grid';
+import type { SoilType } from '../core/standards';
+import {
+  formatDepthInches,
+  formatDimensionFeetInches,
+  formatFlow,
+  formatPrecipRate,
+  formatVolumeGallons,
+} from '../core/units';
+import { useUnitSystem } from '../lib/unit-store';
+import ZoneRuntimeSvg from './ZoneRuntimeSvg';
+
+const INITIAL_INPUT: ZoneRuntimeInput = {
+  spigotGpm: 5.0,
+  mainlineSizeIn: 0.5,
+  weeklyTargetInches: 1.0,
+  wateringDaysPerWeek: 4,
+  beds: [
+    {
+      id: 'bed-1',
+      name: 'Tomato Bed',
+      lengthFt: 8,
+      widthFt: 4,
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    },
+    {
+      id: 'bed-2',
+      name: 'Salad & Greens',
+      lengthFt: 8,
+      widthFt: 4,
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    },
+  ],
+};
+
+function sliderStyle(value: number, min: number, max: number): CSSProperties {
+  const pct = ((value - min) / (max - min)) * 100;
+  return { '--slider-pct': `${Math.max(0, Math.min(100, pct))}%` } as CSSProperties;
+}
+
+export default function ZoneRuntimeWorkbench() {
+  const [unit] = useUnitSystem();
+  const [input, setInput] = useState<ZoneRuntimeInput>(INITIAL_INPUT);
+  const [copied, setCopied] = useState(false);
+
+  const result = useMemo(() => calculateZoneRuntime(input), [input]);
+
+  const handleAddBed = () => {
+    if (input.beds.length >= 8) return;
+    const nextNum = input.beds.length + 1;
+    const newBed: ZoneBedInput = {
+      id: `bed-${Date.now()}-${nextNum}`,
+      name: `Raised Bed ${nextNum}`,
+      lengthFt: 8,
+      widthFt: 4,
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    };
+    setInput((prev) => ({ ...prev, beds: [...prev.beds, newBed] }));
+  };
+
+  const handleRemoveBed = (id: string) => {
+    if (input.beds.length <= 1) return;
+    setInput((prev) => ({
+      ...prev,
+      beds: prev.beds.filter((b) => b.id !== id),
+    }));
+  };
+
+  const updateBed = (id: string, patch: Partial<ZoneBedInput>) => {
+    setInput((prev) => ({
+      ...prev,
+      beds: prev.beds.map((b) => (b.id === id ? { ...b, ...patch } : b)),
+    }));
+  };
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(formatZoneScheduleText(result, unit));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
+
+  const statusMeta =
+    result.zoneStatus === 'ok'
+      ? { label: 'OK (1 ZONE)', cls: 'bg-[#1E3A2F] text-white' }
+      : result.zoneStatus === 'near-limit'
+        ? { label: 'NEAR LIMIT', cls: 'bg-[#B87A28] text-white' }
+        : {
+            label: `SPLIT (${result.recommendedZoneCount} ZONES)`,
+            cls: 'bg-[#C86D51] text-white',
+          };
+
+  return (
+    <div className="space-y-6">
+      {/* Print-Only Header */}
+      <div className="print-only border-b-2 border-[#1E3A2F] pb-3 mb-4">
+        <div className="flex items-baseline justify-between">
+          <div>
+            <h1 className="font-[family-name:var(--font-display)] text-[22px] font-semibold text-[#1E3A2F]">
+              RaisedBedGrid — Zone GPH &amp; Drip Timer Schedule
+            </h1>
+            <p className="text-[12px] font-mono-num text-[#5A645E]">
+              {result.beds.length} Beds • Total Flow: {formatFlow(result.totalZoneFlowGph, unit)} (
+              {result.totalZoneFlowGpm} GPM) • Mainline: {input.mainlineSizeIn}&quot; Poly
+            </p>
+          </div>
+          <div className="text-right font-mono-num text-[12px]">
+            <div className="font-semibold text-[#1C2520]">
+              Timer: {result.zoneMinutesPerSession} min &times; {input.wateringDaysPerWeek} days/week
+            </div>
+            <div className="text-[#5A645E]">
+              Weekly Water: {formatVolumeGallons(result.weeklyTotalGallons, unit)}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main 2-Column Workbench */}
+      <section
+        aria-label="Zone GPH and Runtime Workbench"
+        className="grid grid-cols-1 lg:grid-cols-[356px_minmax(0,1fr)] gap-6 items-start"
+      >
+        {/* Left Sidebar */}
+        <aside className="no-print rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-5 space-y-5">
+          {/* Water Source & Schedule */}
+          <div className="space-y-4">
+            <h2 className="text-[11.5px] font-bold tracking-[0.06em] uppercase text-[#1C2520]">
+              Water Source &amp; Schedule
+            </h2>
+
+            <div>
+              <div className="flex items-center justify-between text-[13.5px] mb-1.5">
+                <label htmlFor="spigot-gpm" className="font-medium text-[#1C2520]">
+                  Spigot Flow:
+                </label>
+                <span className="font-mono-num font-semibold text-[#1C2520]">
+                  {unit === 'metric'
+                    ? `${(input.spigotGpm * 3.785).toFixed(1)} L/min`
+                    : `${input.spigotGpm.toFixed(1)} GPM`}
+                </span>
+              </div>
+              <input
+                id="spigot-gpm"
+                type="range"
+                min={2}
+                max={12}
+                step={0.5}
+                value={input.spigotGpm}
+                style={sliderStyle(input.spigotGpm, 2, 12)}
+                onChange={(e) =>
+                  setInput((prev) => ({ ...prev, spigotGpm: Number(e.target.value) }))
+                }
+                className="bp-slider"
+              />
+            </div>
+
+            <div>
+              <div className="block text-[13px] font-medium text-[#1C2520] mb-1.5">
+                Mainline Trunk:
+              </div>
+              <div className="grid grid-cols-2 rounded-[8px] border border-[#DDD7CC] bg-white p-0.5">
+                {([0.5, 0.75] as MainlineSizeIn[]).map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    onClick={() => setInput((prev) => ({ ...prev, mainlineSizeIn: size }))}
+                    className={`py-1.5 text-[12px] font-mono-num font-medium rounded-[6px] transition-colors cursor-pointer ${
+                      input.mainlineSizeIn === size
+                        ? 'bg-[#1E3A2F] text-white'
+                        : 'text-[#5A645E] hover:text-[#1C2520]'
+                    }`}
+                  >
+                    {size === 0.5 ? '1/2" (200 GPH)' : '3/4" (480 GPH)'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between text-[13.5px] mb-1.5">
+                <label htmlFor="weekly-depth" className="font-medium text-[#1C2520]">
+                  Weekly Target:
+                </label>
+                <span className="font-mono-num font-semibold text-[#1C2520]">
+                  {formatDepthInches(input.weeklyTargetInches, unit)}/wk
+                </span>
+              </div>
+              <input
+                id="weekly-depth"
+                type="range"
+                min={0.5}
+                max={2.5}
+                step={0.25}
+                value={input.weeklyTargetInches}
+                style={sliderStyle(input.weeklyTargetInches, 0.5, 2.5)}
+                onChange={(e) =>
+                  setInput((prev) => ({ ...prev, weeklyTargetInches: Number(e.target.value) }))
+                }
+                className="bp-slider"
+              />
+            </div>
+
+            <div>
+              <div className="block text-[13px] font-medium text-[#1C2520] mb-1.5">
+                Watering Days / Week:
+              </div>
+              <div className="grid grid-cols-5 rounded-[8px] border border-[#DDD7CC] bg-white p-0.5">
+                {[2, 3, 4, 5, 7].map((days) => (
+                  <button
+                    key={days}
+                    type="button"
+                    onClick={() =>
+                      setInput((prev) => ({ ...prev, wateringDaysPerWeek: days }))
+                    }
+                    className={`py-1.5 text-[12px] font-mono-num font-medium rounded-[6px] transition-colors cursor-pointer ${
+                      input.wateringDaysPerWeek === days
+                        ? 'bg-[#1E3A2F] text-white'
+                        : 'text-[#5A645E] hover:text-[#1C2520]'
+                    }`}
+                  >
+                    {days}d
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <hr className="border-[#DDD7CC]" />
+
+          {/* Raised Beds in Zone */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[11.5px] font-bold tracking-[0.06em] uppercase text-[#1C2520]">
+                Raised Beds ({input.beds.length}/8)
+              </h2>
+              <button
+                type="button"
+                onClick={handleAddBed}
+                disabled={input.beds.length >= 8}
+                className="inline-flex items-center gap-1 rounded-[6px] border border-[#DDD7CC] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#1E3A2F] hover:border-[#1E3A2F] disabled:opacity-45 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Bed</span>
+              </button>
+            </div>
+
+            <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+              {input.beds.map((bed, idx) => (
+                <div
+                  key={bed.id}
+                  className="rounded-[8px] border border-[#DDD7CC] bg-white p-3 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <input
+                      type="text"
+                      value={bed.name}
+                      aria-label={`Bed ${idx + 1} name`}
+                      onChange={(e) => updateBed(bed.id, { name: e.target.value })}
+                      className="w-full text-[13px] font-semibold text-[#1C2520] border-b border-transparent focus:border-[#1E3A2F] focus:outline-none"
+                    />
+                    {input.beds.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveBed(bed.id)}
+                        aria-label={`Remove ${bed.name}`}
+                        className="text-[#5A645E] hover:text-[#C86D51] cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-[12px]">
+                    <select
+                      value={`${bed.widthFt}x${bed.lengthFt}`}
+                      aria-label={`${bed.name} dimensions`}
+                      onChange={(e) => {
+                        const [w, l] = e.target.value.split('x').map(Number);
+                        updateBed(bed.id, { widthFt: w, lengthFt: l });
+                      }}
+                      className="bp-select rounded-[6px] border border-[#DDD7CC] px-2 py-1 font-mono-num text-[12px]"
+                    >
+                      <option value="4x4">4&apos; &times; 4&apos;</option>
+                      <option value="4x8">4&apos; &times; 8&apos;</option>
+                      <option value="4x12">4&apos; &times; 12&apos;</option>
+                      <option value="2x8">2&apos; &times; 8&apos;</option>
+                      <option value="3x6">3&apos; &times; 6&apos;</option>
+                    </select>
+
+                    <select
+                      value={`${bed.emitterSpacingIn}-${bed.emitterFlowGph}`}
+                      aria-label={`${bed.name} emitter grid`}
+                      onChange={(e) => {
+                        const [sp, fl] = e.target.value.split('-').map(Number);
+                        updateBed(bed.id, {
+                          emitterSpacingIn: sp as EmitterSpacingIn,
+                          emitterFlowGph: fl as EmitterFlowGph,
+                        });
+                      }}
+                      className="bp-select rounded-[6px] border border-[#DDD7CC] px-2 py-1 font-mono-num text-[12px]"
+                    >
+                      <option value="12-0.5">12&quot; @ 0.5</option>
+                      <option value="12-1">12&quot; @ 1.0</option>
+                      <option value="6-0.5">6&quot; @ 0.5</option>
+                      <option value="6-1">6&quot; @ 1.0</option>
+                      <option value="9-0.5">9&quot; @ 0.5</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11.5px] text-[#5A645E]">
+                    <select
+                      value={bed.soilType}
+                      aria-label={`${bed.name} soil type`}
+                      onChange={(e) => updateBed(bed.id, { soilType: e.target.value as SoilType })}
+                      className="bg-transparent font-medium text-[#46504A] focus:outline-none cursor-pointer"
+                    >
+                      <option value="loam">Soil: Loam</option>
+                      <option value="sand">Soil: Sand</option>
+                      <option value="clay">Soil: Clay</option>
+                    </select>
+                    <span className="font-mono-num font-semibold text-[#1E3A2F]">
+                      {formatFlow(result.beds[idx]?.flowGph ?? 0, unit)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <hr className="border-[#DDD7CC]" />
+
+          {/* Zone Summary */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-[11.5px] font-bold tracking-[0.06em] uppercase text-[#1C2520]">
+                Zone Capacity Summary
+              </h2>
+              <span
+                data-testid="zone-status-badge"
+                className={`rounded-[5px] px-2 py-0.5 text-[10px] font-bold tracking-[0.06em] uppercase ${statusMeta.cls}`}
+              >
+                {statusMeta.label}
+              </span>
+            </div>
+
+            <dl className="space-y-1.5 text-[13px]">
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-[#46504A]">• Total Zone Flow:</dt>
+                <dd data-testid="zone-total-flow" className="font-mono-num font-semibold text-[#1E3A2F]">
+                  {formatFlow(result.totalZoneFlowGph, unit)}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-[#46504A]">• Capacity Used:</dt>
+                <dd className="font-mono-num font-medium text-[#1C2520]">
+                  {result.utilizationPct}%
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-[#46504A]">• Timer Runtime:</dt>
+                <dd data-testid="zone-timer-minutes" className="font-mono-num font-semibold text-[#1C2520]">
+                  {result.zoneMinutesPerSession} min/session
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-[#46504A]">• Weekly Water:</dt>
+                <dd className="font-mono-num font-medium text-[#1C2520]">
+                  {formatVolumeGallons(result.weeklyTotalGallons, unit)}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </aside>
+
+        {/* Right Blueprint Card */}
+        <div className="print-blueprint-wrapper rounded-[10px] border border-[#DDD7CC] bg-white overflow-hidden">
+          <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD7CC] bg-[#FAF9F5] px-5 py-3.5">
+            <div>
+              <h1 className="text-[14px] font-bold tracking-[0.03em] text-[#1C2520] font-mono-num uppercase">
+                Irrigation Zone Schematic &bull; {result.beds.length}{' '}
+                {result.beds.length === 1 ? 'Bed' : 'Beds'} &bull;{' '}
+                {formatFlow(result.totalZoneFlowGph, unit)}
+              </h1>
+              <p className="mt-0.5 text-[13px] text-[#5A645E] font-mono-num">
+                Timer: {result.zoneMinutesPerSession} min &times; {input.wateringDaysPerWeek}{' '}
+                days/wk &mdash; Avg Rate: {formatPrecipRate(result.avgApplicationRateInPerHr, unit)}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-2 rounded-[8px] bg-[#1E3A2F] px-3.5 py-2 text-[13px] font-medium text-white hover:bg-[#162B23] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Print Timer Sheet</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center gap-2 rounded-[8px] border border-[#DDD7CC] bg-white px-3.5 py-2 text-[13px] font-medium text-[#1C2520] hover:border-[#1E3A2F] hover:text-[#1E3A2F] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-4 h-4 text-[#1E3A2F]" />
+                    <span>Copied!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4 text-[#5A645E]" />
+                    <span>Copy Schedule</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div className="print-svg-stage bg-white p-2 sm:p-3">
+            <ZoneRuntimeSvg result={result} unit={unit} />
+          </div>
+        </div>
+      </section>
+
+      {/* Diagnostic Strip */}
+      <section aria-label="Zone Diagnostics" className="no-print grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div
+          className={`rounded-[10px] border p-4 ${
+            result.zoneStatus === 'split-required'
+              ? 'border-[#C86D51] bg-[#FDF8F6]'
+              : 'border-[#DDD7CC] bg-[#FAF9F5]'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[12.5px] font-semibold text-[#1C2520]">Zone Capacity</span>
+            {result.zoneStatus === 'split-required' ? (
+              <AlertTriangle className="w-4 h-4 text-[#C86D51]" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-[#1E3A2F]" />
+            )}
+          </div>
+          <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
+            {result.utilizationPct}%
+          </div>
+          <p className="mt-1 text-[12.5px] text-[#5A645E]">
+            {result.zoneStatus === 'split-required'
+              ? `Split into ${result.recommendedZoneCount} timed zones or upgrade to 3/4" mainline.`
+              : `Safely under ${formatFlow(result.limitingCapacityGph, unit)} ${result.limitingFactor} limit.`}
+          </p>
+        </div>
+
+        <div className="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-4">
+          <span className="text-[12.5px] font-semibold text-[#1C2520]">Recommended Timer</span>
+          <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
+            {result.zoneMinutesPerSession} min
+          </div>
+          <p className="mt-1 text-[12.5px] text-[#5A645E] font-mono-num">
+            Run {input.wateringDaysPerWeek} days/wk to deliver{' '}
+            {formatDepthInches(input.weeklyTargetInches, unit)}
+          </p>
+        </div>
+
+        <div
+          className={`rounded-[10px] border p-4 ${
+            result.hydrozoneMismatch
+              ? 'border-[#C86D51] bg-[#FDF8F6]'
+              : 'border-[#DDD7CC] bg-[#FAF9F5]'
+          }`}
+        >
+          <span className="text-[12.5px] font-semibold text-[#1C2520]">Hydrozone Balance</span>
+          <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
+            {result.hydrozoneMismatch ? 'Mismatch' : 'Balanced'}
+          </div>
+          <p className="mt-1 text-[12.5px] text-[#5A645E]">
+            {result.hydrozoneMismatch
+              ? 'Beds have different precipitation rates; use inline shutoffs or match spacing.'
+              : 'All beds apply water at a uniform rate on one timer.'}
+          </p>
+        </div>
+
+        <div className="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-4">
+          <span className="text-[12.5px] font-semibold text-[#1C2520]">Weekly Water Volume</span>
+          <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
+            {formatVolumeGallons(result.weeklyTotalGallons, unit)}
+          </div>
+          <p className="mt-1 text-[12.5px] text-[#5A645E] font-mono-num">
+            Across {result.totalEmitters} emitters ({result.totalAreaSqFt} sq ft)
+          </p>
+        </div>
+      </section>
+
+      {/* Per-Bed Breakdown Table */}
+      <section className="no-print rounded-[10px] border border-[#DDD7CC] bg-white overflow-hidden">
+        <div className="border-b border-[#DDD7CC] bg-[#FAF9F5] px-5 py-3.5">
+          <h2 className="font-[family-name:var(--font-display)] text-[18px] font-medium text-[#1C2520]">
+            Per-Bed Flow &amp; Runtime Breakdown
+          </h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-[13.5px]">
+            <thead>
+              <tr className="border-b border-[#DDD7CC] bg-[#FAF9F5]/60 text-[12px] font-semibold text-[#5A645E]">
+                <th className="py-2.5 pl-5 pr-3">Bed Name</th>
+                <th className="py-2.5 px-3">Size</th>
+                <th className="py-2.5 px-3 text-right">Emitters</th>
+                <th className="py-2.5 px-3 text-right">Flow Rate</th>
+                <th className="py-2.5 px-3 text-right">Precip. Rate</th>
+                <th className="py-2.5 pl-3 pr-5 text-right">Ideal Cycle</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#DDD7CC]/70">
+              {result.beds.map((bed) => (
+                <tr key={bed.id} className="hover:bg-[#FAF9F5]/50">
+                  <td className="py-2.5 pl-5 pr-3 font-medium text-[#1C2520]">{bed.name}</td>
+                  <td className="py-2.5 px-3 font-mono-num text-[#46504A]">
+                    {formatDimensionFeetInches(bed.widthFt, unit)} &times;{' '}
+                    {formatDimensionFeetInches(bed.lengthFt, unit)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono-num text-[#1C2520]">
+                    {bed.emitterCount}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono-num font-semibold text-[#1E3A2F]">
+                    {formatFlow(bed.flowGph, unit)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono-num text-[#46504A]">
+                    {formatPrecipRate(bed.applicationRateInPerHr, unit)}
+                  </td>
+                  <td className="py-2.5 pl-3 pr-5 text-right font-mono-num font-medium text-[#1C2520]">
+                    {bed.minutesPerSession} min
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}

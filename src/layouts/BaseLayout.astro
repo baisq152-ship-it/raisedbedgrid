@@ -1,0 +1,252 @@
+---
+import '../styles/global.css';
+import { TOOL_ROUTES } from '../data/routes';
+import { CONTACT_EMAIL, SITE_URL } from '../data/site';
+import UnitToggle from '../components/UnitToggle';
+
+export interface Props {
+  title: string;
+  description: string;
+  canonicalPath?: string;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+}
+
+const { title, description, canonicalPath = '/', jsonLd } = Astro.props;
+const siteOrigin = (Astro.site?.toString() ?? SITE_URL).replace(/\/$/, '');
+const normalizedPath = canonicalPath.endsWith('/') ? canonicalPath : `${canonicalPath}/`;
+const canonicalUrl = `${siteOrigin}${normalizedPath === '//' ? '/' : normalizedPath}`;
+const currentPath = Astro.url.pathname;
+const jsonLdPayload = jsonLd ? JSON.stringify(jsonLd) : null;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#F7F5F0" />
+
+    <!-- OpenGraph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="RaisedBedGrid" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+
+    <!-- Google Fonts: Fraunces, Plus Jakarta Sans, JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    {jsonLdPayload && <script type="application/ld+json" set:html={jsonLdPayload} />}
+  </head>
+  <body class="bg-[#F7F5F0] text-[#1C2520] antialiased selection:bg-[#1E3A2F]/15 selection:text-[#1E3A2F]">
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-[8px] focus:bg-[#1E3A2F] focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+    >
+      Skip to workspace
+    </a>
+
+    <!-- Top Blueprint Navigation Bar -->
+    <header class="no-print sticky top-0 z-30 border-b border-[#DDD7CC] bg-[#F7F5F0]/95 backdrop-blur-sm">
+      <div class="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+        <div class="flex h-16 items-center justify-between gap-4">
+          <!-- Brand Wordmark -->
+          <a
+            href="/"
+            class="flex items-center gap-2.5 shrink-0 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A2F] rounded-[6px]"
+          >
+            <svg
+              class="w-7 h-7 shrink-0"
+              viewBox="0 0 32 32"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path d="M16 25V12.5" stroke="#1E3A2F" stroke-width="1.8" stroke-linecap="round" />
+              <path
+                d="M16 14.5C16 9.8 12.2 6.8 7.5 6.8C7.5 11.5 11.2 14.5 16 14.5Z"
+                stroke="#1E3A2F"
+                stroke-width="1.6"
+                stroke-linejoin="round"
+                fill="rgba(30,58,47,0.06)"
+              />
+              <path
+                d="M16 12.5C16 8.3 19.5 5.5 24 5.5C24 9.7 20.5 12.5 16 12.5Z"
+                stroke="#1E3A2F"
+                stroke-width="1.6"
+                stroke-linejoin="round"
+                fill="rgba(30,58,47,0.06)"
+              />
+              <path d="M6.5 25.5H25.5" stroke="#1E3A2F" stroke-width="1.6" stroke-linecap="round" />
+              <path
+                d="M10 25.5C12 23.3 14.2 22.5 16 22.5C17.8 22.5 20 23.3 22 25.5"
+                stroke="#1E3A2F"
+                stroke-width="1.2"
+                stroke-linecap="round"
+              />
+            </svg>
+            <span class="flex items-baseline gap-1.5 sm:gap-2">
+              <span class="font-[family-name:var(--font-display)] text-[17.5px] sm:text-[22px] font-medium tracking-[-0.02em] text-[#1E3A2F]">
+                RaisedBedGrid
+              </span>
+              <span class="font-mono-num text-[11px] sm:text-[12px] text-[#5A645E]">v1.4</span>
+            </span>
+          </a>
+
+          <!-- Desktop Tool Matrix Tabs -->
+          <nav aria-label="Primary Tool Navigation" class="hidden lg:flex items-center h-16 gap-6">
+            {
+              TOOL_ROUTES.map((route) => {
+                const isActive =
+                  route.href === '/'
+                    ? currentPath === '/' || currentPath === '/index.html'
+                    : currentPath.startsWith(route.href);
+                return (
+                  <a
+                    href={route.href}
+                    aria-current={isActive ? 'page' : undefined}
+                    class={`relative inline-flex items-center gap-2 h-full text-[13.5px] font-medium whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'text-[#1C2520] font-semibold'
+                        : 'text-[#5A645E] hover:text-[#1C2520]'
+                    }`}
+                  >
+                    {isActive && (
+                      <span
+                        class="w-2 h-2 rounded-full bg-[#C86D51] shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{route.navLabel}</span>
+                    {isActive && (
+                      <span
+                        class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#1E3A2F]"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </a>
+                );
+              })
+            }
+          </nav>
+
+          <!-- Right Controls: Unit Toggle + Share (No PRO badge) -->
+          <UnitToggle client:load />
+        </div>
+
+        <!-- Mobile / Tablet Tool Matrix Bar -->
+        <nav
+          aria-label="Mobile Tool Navigation"
+          class="flex lg:hidden items-center gap-5 overflow-x-auto border-t border-[#DDD7CC]/80 py-2.5 -mx-4 px-4 sm:-mx-6 sm:px-6"
+        >
+          {
+            TOOL_ROUTES.map((route) => {
+              const isActive =
+                route.href === '/'
+                  ? currentPath === '/' || currentPath === '/index.html'
+                  : currentPath.startsWith(route.href);
+              return (
+                <a
+                  href={route.href}
+                  aria-current={isActive ? 'page' : undefined}
+                  class={`inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap shrink-0 py-0.5 border-b-2 transition-colors ${
+                    isActive
+                      ? 'border-[#1E3A2F] text-[#1C2520] font-semibold'
+                      : 'border-transparent text-[#5A645E] hover:text-[#1C2520]'
+                  }`}
+                >
+                  {isActive && (
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#C86D51]" aria-hidden="true" />
+                  )}
+                  <span>{route.navLabel}</span>
+                </a>
+              );
+            })
+          }
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content" class="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-6">
+      <slot />
+    </main>
+
+    <!-- Footer -->
+    <footer class="no-print mt-14 border-t border-[#DDD7CC] bg-[#FAF9F5]">
+      <div class="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-10">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div>
+            <div class="font-[family-name:var(--font-display)] text-[18px] font-medium text-[#1E3A2F]">
+              RaisedBedGrid
+            </div>
+            <p class="mt-2 text-[14px] leading-relaxed text-[#5A645E] max-w-[38ch]">
+              Free, zero-login architectural blueprint calculators for raised garden beds, drip irrigation overlap, lumber cut lists, and soil volume.
+            </p>
+            <p class="mt-3 text-[12px] font-mono-num text-[#5A645E]">
+              Agronomic baselines: CSU Extension &amp; USDA Soil Intake Standards
+            </p>
+          </div>
+
+          <div>
+            <h2 class="text-[13px] font-semibold text-[#1C2520] mb-3">Planning Tools</h2>
+            <ul class="grid grid-cols-2 gap-x-4 gap-y-2 text-[13.5px] text-[#5A645E]">
+              {
+                TOOL_ROUTES.map((route) => (
+                  <li>
+                    <a href={route.href} class="hover:text-[#1E3A2F] transition-colors">
+                      {route.navLabel}
+                    </a>
+                  </li>
+                ))
+              }
+            </ul>
+          </div>
+
+          <div>
+            <h2 class="text-[13px] font-semibold text-[#1C2520] mb-3">Project &amp; Standards</h2>
+            <ul class="space-y-2 text-[13.5px] text-[#5A645E]">
+              <li>
+                <a href="/about/" class="hover:text-[#1E3A2F] transition-colors">
+                  About &amp; Agronomic Methodology
+                </a>
+              </li>
+              <li>
+                <a href="/privacy/" class="hover:text-[#1E3A2F] transition-colors">
+                  Privacy Policy
+                </a>
+              </li>
+              <li>
+                <a href="/terms/" class="hover:text-[#1E3A2F] transition-colors">
+                  Terms of Use &amp; Irrigation Disclaimer
+                </a>
+              </li>
+              <li>
+                <a href={`mailto:${CONTACT_EMAIL}`} class="hover:text-[#1E3A2F] transition-colors font-mono-num text-[12.5px]">
+                  {CONTACT_EMAIL}
+                </a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="mt-8 pt-6 border-t border-[#DDD7CC] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[12.5px] text-[#5A645E]">
+          <span>&copy; 2026 RaisedBedGrid. All calculations run locally in your browser.</span>
+          <span class="font-mono-num">Static SSG • Zero Tracking • 100% Free</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

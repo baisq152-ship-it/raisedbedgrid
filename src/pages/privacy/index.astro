@@ -1,0 +1,67 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { CONTACT_EMAIL, SITE_URL } from '../../data/site';
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: 'Privacy Policy | RaisedBedGrid',
+  url: `${SITE_URL}/privacy/`,
+  description:
+    'RaisedBedGrid privacy policy covering local browser calculations, measurement unit preferences, and advertising or affiliate disclosures.',
+};
+---
+
+<BaseLayout
+  title="Privacy Policy | RaisedBedGrid"
+  description="RaisedBedGrid privacy policy covering local browser calculations, measurement unit preferences, and advertising or affiliate disclosures."
+  canonicalPath="/privacy/"
+  jsonLd={jsonLd}
+>
+  <article class="mx-auto max-w-[820px] rounded-[10px] border border-[#DDD7CC] bg-white p-6 sm:p-8 space-y-5 text-[15px] leading-relaxed text-[#38423C]">
+    <h1 class="font-[family-name:var(--font-display)] text-[28px] font-medium text-[#1C2520]">
+      Privacy Policy
+    </h1>
+    <p class="font-mono-num text-[12.5px] text-[#5A645E]">Last updated: December 2026</p>
+
+    <h2 class="font-[family-name:var(--font-display)] text-[19px] font-medium text-[#1E3A2F]">
+      1. Client-Side Calculations &amp; Zero Account Data
+    </h2>
+    <p>
+      RaisedBedGrid performs all raised-bed geometry, wetting coverage sampling, and hardware BOM
+      calculations directly inside your web browser. We do not require registration and we do not
+      collect or store your garden dimensions on our servers.
+    </p>
+
+    <h2 class="font-[family-name:var(--font-display)] text-[19px] font-medium text-[#1E3A2F]">
+      2. Local Browser Storage
+    </h2>
+    <p>
+      We store your preferred measurement system (US ft/in or Metric cm/L) in your browser&apos;s{' '}
+      <code class="font-mono-num text-[13px] bg-[#FAF9F5] px-1.5 py-0.5 rounded border border-[#DDD7CC]">
+        localStorage
+      </code>{' '}
+      so your preference persists between visits. You may clear this data anytime through your
+      browser settings.
+    </p>
+
+    <h2 class="font-[family-name:var(--font-display)] text-[19px] font-medium text-[#1E3A2F]">
+      3. Advertising &amp; Affiliate Disclosures
+    </h2>
+    <p>
+      To keep RaisedBedGrid 100% free, future updates may include display advertising (such as Google
+      AdSense) or clearly labeled hardware affiliate links. Third-party ad networks may use cookies
+      in accordance with their own privacy policies to serve relevant ads.
+    </p>
+
+    <h2 class="font-[family-name:var(--font-display)] text-[19px] font-medium text-[#1E3A2F]">
+      4. Contact
+    </h2>
+    <p>
+      Questions about this privacy policy? Email{' '}
+      <a href={`mailto:${CONTACT_EMAIL}`} class="text-[#1E3A2F] font-medium underline">
+        {CONTACT_EMAIL}
+      </a>.
+    </p>
+  </article>
+</BaseLayout>

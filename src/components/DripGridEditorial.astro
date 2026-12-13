@@ -1,0 +1,199 @@
+---
+import { TOOL_ROUTES } from '../data/routes';
+
+export const DRIP_GRID_FAQS = [
+  {
+    question: 'Why does RaisedBedGrid use 18 inches of wetting spread for loam soil instead of 12 inches?',
+    answer:
+      'According to Colorado State University (CSU) Extension drip irrigation standards, lateral water movement is driven by capillary soil suction. Coarse sandy soil pulls water mostly downward (12-inch wetting diameter), balanced loam spreads roughly 18 inches wide, and dense clay spreads up to 24 inches horizontally.',
+  },
+  {
+    question: 'What is the maximum length for 1/4-inch drip emitter tubing in a raised bed?',
+    answer:
+      'Keep any single 1/4-inch lateral run at or below 30 feet and under 30 GPH total flow. Beyond 30 feet, friction loss inside the narrow 0.170-inch ID tube drops emitter output at the far end. For beds longer than 24 to 30 feet, bring the 1/2-inch poly manifold to the center of the bed and branch left and right.',
+  },
+  {
+    question: 'Should I choose 0.5 GPH or 1.0 GPH emitters for raised vegetable beds?',
+    answer:
+      'Use 0.5 GPH emitters for clay soil, steep slopes, or large multi-bed zones sharing one hose bib. Choose 1.0 GPH emitters for fast-draining sandy raised beds or dense Mel’s Mix potting blends where rapid infiltration prevents surface pooling.',
+  },
+  {
+    question: 'Do I really need a 25 PSI pressure regulator and 200-mesh filter on a garden hose faucet?',
+    answer:
+      'Yes. Household outdoor hose bibs typically run between 45 and 80 PSI, which will blow barbed 1/4-inch connectors out of the 1/2-inch mainline. A 25 PSI inline pressure regulator protects every fitting, while a 200-mesh (75-micron) screen prevents sediment from clogging precision inline emitters.',
+  },
+  {
+    question: 'How does RaisedBedGrid account for cedar lumber thickness in the interior grid?',
+    answer:
+      'Standard US 2-inch nominal lumber (such as 2×6, 2×8, or 2×12 cedar boards) actually measures 1.5 inches thick. On a 4 ft × 8 ft exterior bed, the usable interior soil bed measures 45 inches by 93 inches, so our schematic aligns rows and emitters strictly inside the soil cavity.',
+  },
+];
+
+const companionTools = TOOL_ROUTES.filter((r) => r.href !== '/');
+---
+
+<article class="no-print mt-12 space-y-10 border-t border-[#DDD7CC] pt-10">
+  <!-- Section 1: How to Read Your Blueprint & Standard Formulas -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+    <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+      <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+        How to Read Your Drip Blueprint
+      </h2>
+      <div class="mt-3 space-y-3 text-[15px] leading-relaxed text-[#38423C] max-w-[65ch]">
+        <p>
+          Every schematic above is drawn to true interior proportions using US nominal lumber
+          allowances (1.5 in actual wall thickness per side). The outer timber frame represents your
+          cedar or redwood box, while the blue overlapping circles model each emitter&apos;s capillary
+          wetting zone at root depth.
+        </p>
+        <ul class="list-disc pl-5 space-y-2">
+          <li>
+            <strong>Solid dark-green header (left):</strong> Your 1/2&quot; poly distribution manifold
+            connecting the hose-bib 200-mesh filter and 25 PSI regulator into the bed.
+          </li>
+          <li>
+            <strong>Horizontal 1/4&quot; lateral rows:</strong> Pressure-compensating emitter lines
+            tapped into the manifold with barbed connectors and sealed at the right edge with goof plugs.
+          </li>
+          <li>
+            <strong>Terracotta dashed markers (when shown):</strong> Dry pockets where soil spread is
+            narrower than your selected emitter spacing. Tightening spacing to 6 in or 9 in restores
+            100% overlap.
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+      <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+        CSU Soil Wetting Spread &amp; Formulas
+      </h2>
+      <p class="mt-2 text-[14.5px] leading-relaxed text-[#38423C]">
+        Emitter spacing should never exceed 75% of your soil&apos;s wetting diameter if you want
+        continuous root-zone moisture across the entire bed.
+      </p>
+
+      <div class="mt-4 overflow-x-auto rounded-[8px] border border-[#DDD7CC] bg-white">
+        <table class="w-full text-left border-collapse text-[13.5px]">
+          <thead>
+            <tr class="border-b border-[#DDD7CC] bg-[#FAF9F5] text-[#5A645E]">
+              <th class="py-2 px-3 font-semibold">Soil Texture</th>
+              <th class="py-2 px-3 font-semibold">Wetting Diameter</th>
+              <th class="py-2 px-3 font-semibold">Max Grid</th>
+              <th class="py-2 px-3 font-semibold">Best Flow</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[#DDD7CC]/70 font-mono-num text-[#1C2520]">
+            <tr>
+              <td class="py-2 px-3 font-sans font-medium">Sand / Light Mix</td>
+              <td class="py-2 px-3">12 in (30 cm)</td>
+              <td class="py-2 px-3">6–9 in</td>
+              <td class="py-2 px-3">1.0 GPH</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-sans font-medium">Loam / Raised Mix</td>
+              <td class="py-2 px-3">18 in (46 cm)</td>
+              <td class="py-2 px-3">12 in</td>
+              <td class="py-2 px-3">0.5 GPH</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-sans font-medium">Clay / Heavy Silt</td>
+              <td class="py-2 px-3">24 in (61 cm)</td>
+              <td class="py-2 px-3">12–18 in</td>
+              <td class="py-2 px-3">0.5 GPH</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mt-4 rounded-[8px] border border-[#DDD7CC] bg-white p-3.5 text-[12.5px] font-mono-num text-[#1C2520] space-y-1">
+        <div>Interior Span = (Bed Ft &times; 12) &minus; (2 &times; 1.5&quot; Wall)</div>
+        <div>Zone Flow (GPH) = Rows &times; Emitters/Row &times; Emitter GPH</div>
+        <div>Runtime (min) = (Area sq ft &times; Depth in &times; 0.6234 / GPH) &times; 60</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Section 2: Real-World US Case Studies -->
+  <section class="rounded-[10px] border border-[#DDD7CC] bg-white p-6">
+    <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+      Two Real-World US Raised Bed Case Studies
+    </h2>
+    <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="rounded-[8px] border border-[#DDD7CC] bg-[#FAF9F5] p-5">
+        <h3 class="text-[16px] font-semibold text-[#1E3A2F]">
+          Case 1: Classic 4&apos; &times; 8&apos; Cedar Vegetable Bed (Loam)
+        </h3>
+        <p class="mt-2 text-[14.5px] leading-relaxed text-[#38423C]">
+          A homeowner in Portland, OR builds a standard 4&apos; &times; 8&apos; &times; 12&quot; bed
+          using 2&times;12 cedar boards (interior 45&quot; &times; 93&quot;) filled with screened
+          garden loam. Selecting a <strong>12&quot; emitter grid at 0.5 GPH</strong> yields 4 lateral
+          rows of 8 emitters (32 total) drawing exactly <span class="font-mono-num font-semibold">16.0 GPH</span>.
+          The 18&quot; loam wetting spread achieves <span class="font-mono-num font-semibold">100% coverage</span>
+          with zero dry corners and needs just 19 minutes per 0.25&quot; watering session.
+        </p>
+      </div>
+
+      <div class="rounded-[8px] border border-[#DDD7CC] bg-[#FAF9F5] p-5">
+        <h3 class="text-[16px] font-semibold text-[#1E3A2F]">
+          Case 2: 2&apos; &times; 12&apos; Sandy Fence-Line Herb Bed
+        </h3>
+        <p class="mt-2 text-[14.5px] leading-relaxed text-[#38423C]">
+          A gardener in Phoenix, AZ places a narrow 2&apos; &times; 12&apos; bed in sandy native
+          blend. At 12&quot; spacing, the 12&quot; sandy wetting circles leave dry gaps between rows.
+          Tightening the grid to <strong>6&quot; spacing at 1.0 GPH</strong> increases coverage to
+          <span class="font-mono-num font-semibold">100%</span> across 3 rows of 23 emitters (11.5 ft
+          run length, safely under the 30 ft CSU 1/4&quot; limit).
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 3: 5 High-Frequency FAQs -->
+  <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+    <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+      Frequently Asked Questions
+    </h2>
+    <div class="mt-4 divide-y divide-[#DDD7CC]">
+      {
+        DRIP_GRID_FAQS.map((faq) => (
+          <details class="group py-4 first:pt-2 last:pb-2" open>
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-[15.5px] font-semibold text-[#1C2520]">
+              <span>{faq.question}</span>
+              <span class="font-mono-num text-[13px] text-[#5A645E] group-open:rotate-45 transition-transform">
+                +
+              </span>
+            </summary>
+            <p class="mt-2 text-[14.5px] leading-relaxed text-[#38423C] max-w-[75ch]">
+              {faq.answer}
+            </p>
+          </details>
+        ))
+      }
+    </div>
+  </section>
+
+  <!-- Section 4: Companion Tool Matrix Cross-Links -->
+  <section>
+    <h2 class="font-[family-name:var(--font-display)] text-[20px] font-medium text-[#1C2520] mb-4">
+      Complete RaisedBedGrid Calculator Matrix
+    </h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      {
+        companionTools.map((tool) => (
+          <a
+            href={tool.href}
+            class="group rounded-[10px] border border-[#DDD7CC] bg-white p-4 hover:border-[#1E3A2F] transition-colors"
+          >
+            <div class="text-[14px] font-semibold text-[#1E3A2F] group-hover:underline">
+              {tool.navLabel}
+            </div>
+            <p class="mt-1.5 text-[12.5px] leading-snug text-[#5A645E]">
+              {tool.description}
+            </p>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+</article>

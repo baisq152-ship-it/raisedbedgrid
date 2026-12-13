@@ -1,0 +1,39 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import LumberCutWorkbench from '../../components/LumberCutWorkbench';
+import LumberCutEditorial, { LUMBER_CUT_FAQS } from '../../components/LumberCutEditorial.astro';
+import { TOOL_ROUTES } from '../../data/routes';
+import { SITE_URL } from '../../data/site';
+
+const meta = TOOL_ROUTES[4];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'Raised Garden Bed Lumber Cut List & Board Nesting',
+    url: `${SITE_URL}${meta.href}`,
+    applicationCategory: 'UtilityApplication',
+    operatingSystem: 'Any',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    description: meta.description,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: LUMBER_CUT_FAQS.map((faq) => ({
+      '@type': 'Question',
+      name: faq.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: faq.answer,
+      },
+    })),
+  },
+];
+---
+
+<BaseLayout title={meta.title} description={meta.description} canonicalPath={meta.href} jsonLd={jsonLd}>
+  <LumberCutWorkbench client:load />
+  <LumberCutEditorial />
+</BaseLayout>

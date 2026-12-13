@@ -1,0 +1,694 @@
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import {
+  Printer,
+  Copy,
+  Check,
+  AlertTriangle,
+  CheckCircle2,
+  ExternalLink,
+  ArrowRight,
+} from 'lucide-react';
+import {
+  calculateDripGrid,
+  formatPartsListText,
+  type DripGridInput,
+  type EmitterFlowGph,
+  type EmitterSpacingIn,
+} from '../core/drip-grid';
+import { SOIL_SPECS, type SoilType } from '../core/standards';
+import {
+  formatDimensionFeetInches,
+  formatFlow,
+  formatInches,
+  formatLength,
+  formatTubingLength,
+} from '../core/units';
+import { useUnitSystem } from '../lib/unit-store';
+import BlueprintSvg from './BlueprintSvg';
+
+const DEFAULT_INPUT: DripGridInput = {
+  lengthFt: 8,
+  widthFt: 4,
+  heightIn: 12,
+  soilType: 'loam',
+  emitterSpacingIn: 12,
+  emitterFlowGph: 0.5,
+};
+
+function sliderStyle(value: number, min: number, max: number): CSSProperties {
+  const pct = ((value - min) / (max - min)) * 100;
+  return { '--slider-pct': `${Math.max(0, Math.min(100, pct))}%` } as CSSProperties;
+}
+
+export default function DripGridPlanner() {
+  const [unit] = useUnitSystem();
+  const [input, setInput] = useState<DripGridInput>(DEFAULT_INPUT);
+  const [copiedParts, setCopiedParts] = useState(false);
+  const [ownedParts, setOwnedParts] = useState<Record<string, boolean>>({});
+
+  // Hydrate initial state from URL search params on mount (hydration-safe)
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const l = Number(params.get('l'));
+      const w = Number(params.get('w'));
+      const h = Number(params.get('h'));
+      const s = params.get('soil');
+      const sp = Number(params.get('spacing'));
+      const f = Number(params.get('flow'));
+
+      setInput((prev) => ({
+        lengthFt: Number.isFinite(l) && l >= 2 && l <= 24 ? l : prev.lengthFt,
+        widthFt: Number.isFinite(w) && w >= 1.5 && w <= 8 ? w : prev.widthFt,
+        heightIn: Number.isFinite(h) && h >= 6 && h <= 36 ? h : prev.heightIn,
+        soilType: s === 'sand' || s === 'loam' || s === 'clay' ? s : prev.soilType,
+        emitterSpacingIn:
+          sp === 6 || sp === 9 || sp === 12 || sp === 18 ? sp : prev.emitterSpacingIn,
+        emitterFlowGph: f === 1 || f === 1.0 ? 1.0 : f === 0.5 ? 0.5 : prev.emitterFlowGph,
+      }));
+    } catch {
+      // Ignore malformed URL params
+    }
+  }, []);
+
+  // Sync state to URL query string for sharing without page reload
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams();
+      params.set('l', String(input.lengthFt));
+      params.set('w', String(input.widthFt));
+      params.set('h', String(input.heightIn));
+      params.set('soil', input.soilType);
+      params.set('spacing', String(input.emitterSpacingIn));
+      params.set('flow', String(input.emitterFlowGph));
+      const nextUrl = `${window.location.pathname}?${params.toString()}`;
+      window.history.replaceState(null, '', nextUrl);
+    } catch {
+      // Ignore history API errors
+    }
+  }, [input]);
+
+  const result = useMemo(() => calculateDripGrid(input), [input]);
+
+  const remainingCostUsd = useMemo(() => {
+    return result.bom
+      .filter((item) => !ownedParts[item.partId])
+      .reduce((sum, item) => sum + item.lineTotalUsd, 0);
+  }, [result.bom, ownedParts]);
+
+  const handleCopyParts = async () => {
+    try {
+      await navigator.clipboard.writeText(formatPartsListText(result, unit));
+      setCopiedParts(true);
+      window.setTimeout(() => setCopiedParts(false), 2000);
+    } catch {
+      // Fallback ignored
+    }
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const toggleOwned = (partId: string) => {
+    setOwnedParts((prev) => ({ ...prev, [partId]: !prev[partId] }));
+  };
+
+  const headerDims =
+    unit === 'metric'
+      ? `${Math.round(input.widthFt * 30.48)} × ${Math.round(input.lengthFt * 30.48)} CM`
+      : `${input.widthFt}' × ${input.lengthFt}'`;
+
+  const spacingHeaderLabel = formatInches(input.emitterSpacingIn, unit);
+
+  return (
+    <div className="space-y-6">
+      {/* Print-Only Architectural Header */}
+      <div className="print-only border-b-2 border-[#1E3A2F] pb-3 mb-4">
+        <div className="flex items-baseline justify-between">
+          <div>
+            <h1 className="font-[family-name:var(--font-display)] text-[22px] font-semibold text-[#1E3A2F]">
+              RaisedBedGrid — Raised Bed Drip Irrigation Schematic
+            </h1>
+            <p className="text-[12px] text-[#5A645E] font-mono-num">
+              Bed: {formatDimensionFeetInches(input.widthFt, unit)} ×{' '}
+              {formatDimensionFeetInches(input.lengthFt, unit)} • Depth:{' '}
+              {formatInches(input.heightIn, unit)} • Soil: {SOIL_SPECS[input.soilType].label} (
+              {formatInches(result.soilSpreadDiameterIn, unit)} spread)
+            </p>
+          </div>
+          <div className="text-right font-mono-num text-[12px]">
+            <div className="font-semibold text-[#1C2520]">
+              {result.rowCount} Rows • {result.totalEmitters} Emitters •{' '}
+              {formatFlow(result.totalFlowGph, unit)}
+            </div>
+            <div className="text-[#5A645E]">
+              Wetting Coverage: {result.wettingCoveragePct}% | Est. Total: $
+              {result.estimatedCostUsd.toFixed(2)}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main 2-Column Blueprint Workbench */}
+      <section aria-label="Drip Grid Calculator Workbench" className="grid grid-cols-1 lg:grid-cols-[336px_minmax(0,1fr)] gap-6 items-start">
+        {/* Left Controls Sidebar */}
+        <aside className="no-print rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-5 space-y-5">
+          {/* BED DIMENSIONS */}
+          <div>
+            <h2 className="text-[11.5px] font-bold tracking-[0.06em] uppercase text-[#1C2520] mb-3.5">
+              Bed Dimensions
+            </h2>
+
+            <div className="space-y-4">
+              {/* Length Slider */}
+              <div>
+                <div className="flex items-center justify-between text-[13.5px] mb-1.5">
+                  <label htmlFor="bed-length" className="font-medium text-[#1C2520]">
+                    Length:
+                  </label>
+                  <span className="font-mono-num font-semibold text-[#1C2520]">
+                    {formatLength(input.lengthFt, unit)}
+                  </span>
+                </div>
+                <input
+                  id="bed-length"
+                  type="range"
+                  min={2}
+                  max={24}
+                  step={1}
+                  value={input.lengthFt}
+                  style={sliderStyle(input.lengthFt, 2, 24)}
+                  onChange={(e) =>
+                    setInput((prev) => ({ ...prev, lengthFt: Number(e.target.value) }))
+                  }
+                  className="bp-slider"
+                />
+              </div>
+
+              {/* Width Slider */}
+              <div>
+                <div className="flex items-center justify-between text-[13.5px] mb-1.5">
+                  <label htmlFor="bed-width" className="font-medium text-[#1C2520]">
+                    Width:
+                  </label>
+                  <span className="font-mono-num font-semibold text-[#1C2520]">
+                    {formatLength(input.widthFt, unit)}
+                  </span>
+                </div>
+                <input
+                  id="bed-width"
+                  type="range"
+                  min={1.5}
+                  max={8}
+                  step={0.5}
+                  value={input.widthFt}
+                  style={sliderStyle(input.widthFt, 1.5, 8)}
+                  onChange={(e) =>
+                    setInput((prev) => ({ ...prev, widthFt: Number(e.target.value) }))
+                  }
+                  className="bp-slider"
+                />
+              </div>
+
+              {/* Height Slider */}
+              <div>
+                <div className="flex items-center justify-between text-[13.5px] mb-1.5">
+                  <label htmlFor="bed-height" className="font-medium text-[#1C2520]">
+                    Height:
+                  </label>
+                  <span className="font-mono-num font-semibold text-[#1C2520]">
+                    {formatInches(input.heightIn, unit)}
+                  </span>
+                </div>
+                <input
+                  id="bed-height"
+                  type="range"
+                  min={6}
+                  max={36}
+                  step={2}
+                  value={input.heightIn}
+                  style={sliderStyle(input.heightIn, 6, 36)}
+                  onChange={(e) =>
+                    setInput((prev) => ({ ...prev, heightIn: Number(e.target.value) }))
+                  }
+                  className="bp-slider"
+                />
+              </div>
+            </div>
+          </div>
+
+          <hr className="border-[#DDD7CC]" />
+
+          {/* SOIL & FLOW */}
+          <div className="space-y-3.5">
+            <h2 className="text-[11.5px] font-bold tracking-[0.06em] uppercase text-[#1C2520]">
+              Soil &amp; Flow
+            </h2>
+
+            <div>
+              <label htmlFor="soil-type" className="block text-[13px] font-medium text-[#1C2520] mb-1.5">
+                Soil Type:
+              </label>
+              <select
+                id="soil-type"
+                value={input.soilType}
+                onChange={(e) =>
+                  setInput((prev) => ({ ...prev, soilType: e.target.value as SoilType }))
+                }
+                className="bp-select w-full rounded-[8px] border border-[#DDD7CC] px-3 py-2 text-[13.5px] text-[#1C2520] focus:border-[#1E3A2F] focus:outline-none"
+              >
+                <option value="sand">
+                  {unit === 'metric' ? 'Sand (30 cm Wetting Spread)' : 'Sand (12" Wetting Spread)'}
+                </option>
+                <option value="loam">
+                  {unit === 'metric' ? 'Loam (46 cm Wetting Spread)' : 'Loam (18" Wetting Spread)'}
+                </option>
+                <option value="clay">
+                  {unit === 'metric' ? 'Clay (61 cm Wetting Spread)' : 'Clay (24" Wetting Spread)'}
+                </option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="emitter-spacing"
+                className="block text-[13px] font-medium text-[#1C2520] mb-1.5"
+              >
+                Emitter Spacing:
+              </label>
+              <select
+                id="emitter-spacing"
+                value={input.emitterSpacingIn}
+                onChange={(e) =>
+                  setInput((prev) => ({
+                    ...prev,
+                    emitterSpacingIn: Number(e.target.value) as EmitterSpacingIn,
+                  }))
+                }
+                className="bp-select w-full rounded-[8px] border border-[#DDD7CC] px-3 py-2 text-[13.5px] font-mono-num text-[#1C2520] focus:border-[#1E3A2F] focus:outline-none"
+              >
+                <option value={6}>{unit === 'metric' ? '15 cm (Dense)' : '6 in (Dense)'}</option>
+                <option value={9}>{unit === 'metric' ? '23 cm (Standard)' : '9 in (Standard)'}</option>
+                <option value={12}>{unit === 'metric' ? '30 cm (Loam Grid)' : '12 in'}</option>
+                <option value={18}>{unit === 'metric' ? '46 cm (Clay Wide)' : '18 in'}</option>
+              </select>
+            </div>
+
+            <div>
+              <div className="block text-[13px] font-medium text-[#1C2520] mb-2">Flow Rate:</div>
+              <div className="flex items-center gap-5">
+                <label className="inline-flex items-center gap-2 cursor-pointer text-[13.5px] font-mono-num text-[#1C2520]">
+                  <input
+                    type="radio"
+                    name="flow-rate"
+                    value="0.5"
+                    checked={input.emitterFlowGph === 0.5}
+                    onChange={() =>
+                      setInput((prev) => ({ ...prev, emitterFlowGph: 0.5 as EmitterFlowGph }))
+                    }
+                    className="bp-radio"
+                  />
+                  <span>{unit === 'metric' ? '1.9 L/h (0.5 GPH)' : '0.5 GPH'}</span>
+                </label>
+
+                <label className="inline-flex items-center gap-2 cursor-pointer text-[13.5px] font-mono-num text-[#1C2520]">
+                  <input
+                    type="radio"
+                    name="flow-rate"
+                    value="1.0"
+                    checked={input.emitterFlowGph === 1.0}
+                    onChange={() =>
+                      setInput((prev) => ({ ...prev, emitterFlowGph: 1.0 as EmitterFlowGph }))
+                    }
+                    className="bp-radio"
+                  />
+                  <span>{unit === 'metric' ? '3.8 L/h (1.0 GPH)' : '1.0 GPH'}</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <hr className="border-[#DDD7CC]" />
+
+          {/* MATERIALS & PARTS SUMMARY */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-[11.5px] font-bold tracking-[0.06em] uppercase text-[#1C2520]">
+                Materials &amp; Parts Summary
+              </h2>
+              <span className="rounded-[5px] bg-[#C86D51] px-2 py-0.5 text-[10px] font-bold tracking-[0.06em] uppercase text-white">
+                Estimate
+              </span>
+            </div>
+
+            <dl className="space-y-1.5 text-[13px]">
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-[#46504A]">• 1/2&quot; Manifold Poly:</dt>
+                <dd className="font-mono-num font-medium text-[#1C2520]">
+                  {formatTubingLength(result.manifoldFeet, unit)}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-[#46504A]">• 1/4&quot; Drip Tubing:</dt>
+                <dd className="font-mono-num font-medium text-[#1C2520]">
+                  {formatTubingLength(result.dripTubingFeet, unit)}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-[#46504A]">
+                  • Emitters ({formatFlow(input.emitterFlowGph, unit)}):
+                </dt>
+                <dd className="font-mono-num font-medium text-[#1C2520]">
+                  {result.totalEmitters} pcs
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-[#46504A]">• Barbed Tees &amp; Elbows:</dt>
+                <dd className="font-mono-num font-medium text-[#1C2520]">
+                  {result.barbedTeesAndElbowsCount} pcs
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="text-[#46504A]">• 25 PSI Regulator &amp; Filter:</dt>
+                <dd className="font-mono-num font-medium text-[#1C2520]">1 set</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2 pt-1.5 border-t border-[#DDD7CC]/80">
+                <dt className="font-medium text-[#1C2520]">• Total Flow:</dt>
+                <dd
+                  data-testid="total-flow-value"
+                  className="font-mono-num font-semibold text-[#1E3A2F]"
+                >
+                  {formatFlow(result.totalFlowGph, unit)}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <dt className="font-medium text-[#1C2520]">• Est. Cost:</dt>
+                <dd className="font-mono-num font-semibold text-[#1C2520]">
+                  ${result.estimatedCostUsd.toFixed(2)}
+                </dd>
+              </div>
+            </dl>
+
+            <a
+              href="#hardware-checklist"
+              className="mt-4 flex w-full items-center justify-center rounded-[8px] bg-[#1E3A2F] px-4 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#162B23] transition-colors"
+            >
+              View Full Hardware Checklist
+            </a>
+          </div>
+        </aside>
+
+        {/* Right Real-Time SVG Blueprint Card */}
+        <div className="print-blueprint-wrapper rounded-[10px] border border-[#DDD7CC] bg-white overflow-hidden">
+          {/* Card Header Bar */}
+          <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD7CC] bg-[#FAF9F5] px-5 py-3.5">
+            <div>
+              <h1 className="text-[14px] font-bold tracking-[0.03em] text-[#1C2520] font-mono-num uppercase">
+                Top-Down Schematic &bull; {headerDims} Raised Bed
+              </h1>
+              <p className="mt-0.5 text-[13px] text-[#5A645E] font-mono-num">
+                {spacingHeaderLabel} Grid &mdash; {result.rowCount}{' '}
+                {result.rowCount === 1 ? 'Row' : 'Rows'} &bull; {result.totalEmitters} Emitters
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="inline-flex items-center gap-2 rounded-[8px] bg-[#1E3A2F] px-3.5 py-2 text-[13px] font-medium text-white hover:bg-[#162B23] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Print PDF Blueprint</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCopyParts}
+                className="inline-flex items-center gap-2 rounded-[8px] border border-[#DDD7CC] bg-white px-3.5 py-2 text-[13px] font-medium text-[#1C2520] hover:border-[#1E3A2F] hover:text-[#1E3A2F] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {copiedParts ? (
+                  <>
+                    <Check className="w-4 h-4 text-[#1E3A2F]" />
+                    <span>Copied!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4 text-[#5A645E]" />
+                    <span>Copy Parts List</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Responsive SVG Drafting Canvas */}
+          <div className="print-svg-stage bg-white p-2 sm:p-3">
+            <BlueprintSvg result={result} unit={unit} />
+          </div>
+        </div>
+      </section>
+
+      {/* Print-Only Compact 2-Column Hardware Checklist */}
+      <div className="print-only mt-4 rounded-[6px] border border-[#C9C1B3] p-3">
+        <div className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#1E3A2F] mb-2">
+          Hardware Store Shopping Checklist (Est. ${result.estimatedCostUsd.toFixed(2)})
+        </div>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-[11px]">
+          {result.bom.map((item) => (
+            <div key={item.partId} className="flex items-center justify-between border-b border-[#EAE6DD] py-0.5">
+              <span className="text-[#1C2520]">
+                &#9744; {item.name}
+              </span>
+              <span className="font-mono-num font-semibold text-[#1C2520] ml-2">
+                {item.unit === 'ft'
+                  ? formatTubingLength(item.quantity, unit)
+                  : `${item.quantity} ${item.unit}`}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Live Agronomic Diagnostics Strip */}
+      <section aria-label="Agronomic Diagnostics" className="no-print grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {/* 1. Wetting Coverage & Dry-Spot Alert */}
+        <div
+          className={`rounded-[10px] border p-4 ${
+            result.drySpots.length > 0
+              ? 'border-[#C86D51] bg-[#FDF8F6]'
+              : 'border-[#DDD7CC] bg-[#FAF9F5]'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12.5px] font-semibold text-[#1C2520]">
+              Wetting Coverage
+            </span>
+            {result.drySpots.length > 0 ? (
+              <AlertTriangle className="w-4 h-4 text-[#C86D51] shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-[#1E3A2F] shrink-0" />
+            )}
+          </div>
+          <div
+            data-testid="coverage-value"
+            className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]"
+          >
+            {result.wettingCoveragePct}%
+          </div>
+          {result.drySpots.length > 0 ? (
+            <div className="mt-1.5 space-y-2">
+              <p className="text-[12.5px] leading-snug text-[#8F3E27]">
+                {result.dryAreaPct}% dry gap detected in {SOIL_SPECS[input.soilType].label} soil.
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setInput((prev) => ({
+                    ...prev,
+                    emitterSpacingIn: result.recommendedSpacingIn,
+                  }))
+                }
+                className="inline-flex items-center gap-1 rounded-[6px] bg-[#C86D51] px-2.5 py-1 text-[12px] font-medium text-white hover:bg-[#B25A3F] transition-colors cursor-pointer"
+              >
+                Apply {formatInches(result.recommendedSpacingIn, unit)} Grid
+              </button>
+            </div>
+          ) : (
+            <p className="mt-1 text-[12.5px] text-[#5A645E]">
+              Full lateral overlap ({result.overlapPct}% double-wetted).
+            </p>
+          )}
+        </div>
+
+        {/* 2. 1/4" Run Length & Flow Safety */}
+        <div
+          className={`rounded-[10px] border p-4 ${
+            result.exceedsMaxRunLength || result.exceedsMaxLateralFlow
+              ? 'border-[#C86D51] bg-[#FDF8F6]'
+              : 'border-[#DDD7CC] bg-[#FAF9F5]'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12.5px] font-semibold text-[#1C2520]">
+              1/4&quot; Lateral Check
+            </span>
+            <a
+              href="/quarter-inch-run-check/"
+              className="text-[12px] font-medium text-[#1E3A2F] hover:underline inline-flex items-center gap-0.5"
+            >
+              Details <ArrowRight className="w-3 h-3" />
+            </a>
+          </div>
+          <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
+            {formatTubingLength(result.lateralRunLengthFt, unit)}{' '}
+            <span className="text-[13px] font-normal text-[#5A645E]">
+              / {formatFlow(result.flowPerLateralGph, unit)}
+            </span>
+          </div>
+          <p className="mt-1 text-[12.5px] text-[#5A645E]">
+            {result.exceedsMaxRunLength || result.exceedsMaxLateralFlow
+              ? 'Exceeds CSU 30 ft / 30 GPH limit. Center-feed the manifold.'
+              : 'Within CSU 30 ft & 30 GPH friction-loss safety limits.'}
+          </p>
+        </div>
+
+        {/* 3. Recommended Drip Runtime */}
+        <div className="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12.5px] font-semibold text-[#1C2520]">
+              Est. Timer Runtime
+            </span>
+            <a
+              href="/zone-gph-runtime/"
+              className="text-[12px] font-medium text-[#1E3A2F] hover:underline inline-flex items-center gap-0.5"
+            >
+              Zone Tool <ArrowRight className="w-3 h-3" />
+            </a>
+          </div>
+          <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
+            {result.runtimeMinutesForQuarterInch} min
+            <span className="text-[13px] font-normal text-[#5A645E]"> / 0.25&quot; soak</span>
+          </div>
+          <p className="mt-1 text-[12.5px] text-[#5A645E] font-mono-num">
+            ~{result.runtimeMinutesForOneInchWeekly} min/week for 1.0&quot; crop demand
+          </p>
+        </div>
+
+        {/* 4. Interior Area & Soil Volume */}
+        <div className="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12.5px] font-semibold text-[#1C2520]">
+              Planting Area &amp; Soil
+            </span>
+            <a
+              href="/soil-mix/"
+              className="text-[12px] font-medium text-[#1E3A2F] hover:underline inline-flex items-center gap-0.5"
+            >
+              Soil Calc <ArrowRight className="w-3 h-3" />
+            </a>
+          </div>
+          <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
+            {unit === 'metric'
+              ? `${(result.interiorAreaSqFt * 0.0929).toFixed(1)} m²`
+              : `${result.interiorAreaSqFt} sq ft`}
+          </div>
+          <p className="mt-1 text-[12.5px] text-[#5A645E] font-mono-num">
+            {unit === 'metric'
+              ? `${Math.round(result.soilVolumeCuFt * 28.3168)} L soil volume`
+              : `${result.soilVolumeCuFt} cu ft soil volume`}
+          </p>
+        </div>
+      </section>
+
+      {/* Interactive Hardware Store BOM Checklist */}
+      <section
+        id="hardware-checklist"
+        aria-label="Full Hardware Bill of Materials"
+        className="no-print rounded-[10px] border border-[#DDD7CC] bg-white overflow-hidden"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD7CC] bg-[#FAF9F5] px-5 py-4">
+          <div>
+            <h2 className="font-[family-name:var(--font-display)] text-[19px] font-medium text-[#1C2520]">
+              Hardware Store Bill of Materials (BOM)
+            </h2>
+            <p className="text-[13px] text-[#5A645E]">
+              Check off parts you already own in your shed to update your remaining hardware budget.
+            </p>
+          </div>
+          <div className="text-right font-mono-num">
+            <div className="text-[12px] text-[#5A645E]">Remaining Est. Cost</div>
+            <div className="text-[18px] font-semibold text-[#1E3A2F]">
+              ${remainingCostUsd.toFixed(2)}
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-[13.5px]">
+            <thead>
+              <tr className="border-b border-[#DDD7CC] bg-[#FAF9F5]/60 text-[12px] font-semibold text-[#5A645E]">
+                <th className="py-2.5 pl-5 pr-3 w-12">Have</th>
+                <th className="py-2.5 px-3">Component &amp; Specification</th>
+                <th className="py-2.5 px-3 text-right">Qty</th>
+                <th className="py-2.5 px-3 text-right hidden sm:table-cell">Unit Est.</th>
+                <th className="py-2.5 pl-3 pr-5 text-right">Line Total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#DDD7CC]/70">
+              {result.bom.map((item) => {
+                const isOwned = Boolean(ownedParts[item.partId]);
+                return (
+                  <tr
+                    key={item.partId}
+                    className={isOwned ? 'bg-[#FAF9F5] opacity-65' : 'hover:bg-[#FAF9F5]/50'}
+                  >
+                    <td className="py-3 pl-5 pr-3">
+                      <input
+                        type="checkbox"
+                        checked={isOwned}
+                        onChange={() => toggleOwned(item.partId)}
+                        aria-label={`Mark ${item.shortName} as already owned`}
+                        className="h-4 w-4 rounded border-[#DDD7CC] accent-[#1E3A2F] cursor-pointer"
+                      />
+                    </td>
+                    <td className="py-3 px-3">
+                      <div className={`font-medium text-[#1C2520] ${isOwned ? 'line-through' : ''}`}>
+                        {item.name}
+                      </div>
+                      <div className="text-[12.5px] text-[#5A645E] flex flex-wrap items-center gap-2">
+                        <span>{item.spec}</span>
+                        {item.affiliateUrl && (
+                          <a
+                            href={item.affiliateUrl}
+                            target="_blank"
+                            rel="sponsored noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[#1E3A2F] font-medium hover:underline"
+                          >
+                            View Part <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-3 px-3 text-right font-mono-num font-semibold text-[#1C2520] whitespace-nowrap">
+                      {item.unit === 'ft'
+                        ? formatTubingLength(item.quantity, unit)
+                        : `${item.quantity} ${item.unit}`}
+                    </td>
+                    <td className="py-3 px-3 text-right font-mono-num text-[#5A645E] hidden sm:table-cell whitespace-nowrap">
+                      ${item.unitPriceUsd.toFixed(2)}
+                    </td>
+                    <td className="py-3 pl-3 pr-5 text-right font-mono-num font-medium text-[#1C2520] whitespace-nowrap">
+                      ${item.lineTotalUsd.toFixed(2)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}

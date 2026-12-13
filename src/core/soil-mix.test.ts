@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { calculateSoilMix, formatSoilMixText } from './soil-mix';
+
+describe('calculateSoilMix', () => {
+  it('computes 4x8x12 Mel’s Mix volume, 1.5 cu ft bag count, and equal 1/3 breakdown', () => {
+    const result = calculateSoilMix({
+      lengthFt: 8,
+      widthFt: 4,
+      heightIn: 12,
+      bedCount: 1,
+      wallThicknessIn: 1.5,
+      topHeadspaceIn: 1.5,
+      bottomFillerIn: 0,
+      recipe: 'mels-mix',
+      bagSizeCuFt: 1.5,
+      includeSettlingBuffer: true,
+    });
+
+    expect(result.interiorLengthIn).toBe(93);
+    expect(result.interiorWidthIn).toBe(45);
+    expect(result.usableSoilDepthIn).toBe(10.5);
+    expect(result.rawVolumePerBedCuFt).toBeCloseTo(25.43, 1);
+    expect(result.totalWithSettlingCuFt).toBeCloseTo(27.97, 1);
+    expect(result.retailBagCount).toBe(19);
+    expect(result.ingredients).toHaveLength(3);
+    expect(result.ingredients[0].ratioPct).toBeCloseTo(33.3, 0);
+    const sumIng = result.ingredients.reduce((s, i) => s + i.volumeCuFt, 0);
+    expect(sumIng).toBeCloseTo(result.totalWithSettlingCuFt, 1);
+  });
+
+  it('reduces soil volume and cost when 8" hugelkultur base filler is used in a 24" bed', () => {
+    const noFiller = calculateSoilMix({
+      lengthFt: 8,
+      widthFt: 4,
+      heightIn: 24,
+      bedCount: 1,
+      wallThicknessIn: 1.5,
+      topHeadspaceIn: 1.5,
+      bottomFillerIn: 0,
+      recipe: 'mels-mix',
+      bagSizeCuFt: 1.5,
+      includeSettlingBuffer: true,
+    });
+    const withFiller = calculateSoilMix({
+      lengthFt: 8,
+      widthFt: 4,
+      heightIn: 24,
+      bedCount: 1,
+      wallThicknessIn: 1.5,
+      topHeadspaceIn: 1.5,
+      bottomFillerIn: 8,
+      recipe: 'mels-mix',
+      bagSizeCuFt: 1.5,
+      includeSettlingBuffer: true,
+    });
+
+    expect(withFiller.usableSoilDepthIn).toBe(14.5);
+    expect(withFiller.fillerVolumeCuFt).toBeGreaterThan(19);
+    expect(withFiller.totalWithSettlingCuFt).toBeLessThan(noFiller.totalWithSettlingCuFt);
+    expect(withFiller.estimatedCostUsd).toBeLessThan(noFiller.estimatedCostUsd);
+  });
+
+  it('recommends bulk yard delivery when 3 beds exceed 1.5 cubic yards', () => {
+    const result = calculateSoilMix({
+      lengthFt: 8,
+      widthFt: 4,
+      heightIn: 12,
+      bedCount: 3,
+      wallThicknessIn: 1.5,
+      topHeadspaceIn: 1.5,
+      bottomFillerIn: 0,
+      recipe: 'mels-mix',
+      bagSizeCuFt: 1.5,
+      includeSettlingBuffer: true,
+    });
+
+    expect(result.totalCubicYards).toBeGreaterThan(1.5);
+    expect(result.bulkDeliveryRecommended).toBe(true);
+  });
+
+  it('switches to topsoil-compost (heavier wet weight) and formats US/Metric lists', () => {
+    const mels = calculateSoilMix({
+      lengthFt: 8,
+      widthFt: 4,
+      heightIn: 12,
+      bedCount: 1,
+      wallThicknessIn: 1.5,
+      topHeadspaceIn: 1.5,
+      bottomFillerIn: 0,
+      recipe: 'mels-mix',
+      bagSizeCuFt: 1.5,
+      includeSettlingBuffer: false,
+    });
+    const topsoil = calculateSoilMix({
+      lengthFt: 8,
+      widthFt: 4,
+      heightIn: 12,
+      bedCount: 1,
+      wallThicknessIn: 1.5,
+      topHeadspaceIn: 1.5,
+      bottomFillerIn: 0,
+      recipe: 'topsoil-compost',
+      bagSizeCuFt: 1.5,
+      includeSettlingBuffer: false,
+    });
+
+    expect(topsoil.ingredients).toHaveLength(2);
+    expect(topsoil.estimatedWetWeightLbs).toBeGreaterThan(mels.estimatedWetWeightLbs);
+
+    const us = formatSoilMixText(topsoil, 'us');
+    expect(us).toContain('cu ft');
+    expect(us).toContain('lbs');
+
+    const metric = formatSoilMixText(topsoil, 'metric');
+    expect(metric).toContain('L');
+    expect(metric).toContain('kg');
+  });
+});

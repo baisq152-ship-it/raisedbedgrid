@@ -1,0 +1,205 @@
+@import "tailwindcss";
+
+@theme {
+  --color-linen: #F7F5F0;
+  --color-card: #FAF9F5;
+  --color-surface: #FFFFFF;
+  --color-forest: #1E3A2F;
+  --color-forest-hover: #162B23;
+  --color-terracotta: #C86D51;
+  --color-water: #3B82A6;
+  --color-water-fill: rgba(59, 130, 166, 0.22);
+  --color-border: #DDD7CC;
+  --color-border-strong: #C9C1B3;
+  --color-ink: #1C2520;
+  --color-ink-muted: #5A645E;
+
+  --font-display: "Fraunces", Georgia, Cambria, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-linen);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--color-linen);
+    color: var(--color-ink);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Ensure monospace tabular figures on numeric outputs */
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Custom Architectural Range Slider */
+.bp-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    #1E3A2F 0%,
+    #1E3A2F var(--slider-pct, 50%),
+    #DDD7CC var(--slider-pct, 50%),
+    #DDD7CC 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.bp-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  border: 2px solid #1E3A2F;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.bp-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 3px rgba(30, 58, 47, 0.12);
+}
+
+.bp-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgba(30, 58, 47, 0.18);
+}
+
+.bp-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  border: 2px solid #1E3A2F;
+  cursor: pointer;
+}
+
+/* Custom Select Chevron */
+.bp-select {
+  appearance: none;
+  background-color: #FFFFFF;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235A645E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 15px 15px;
+  padding-right: 34px;
+}
+
+/* Custom Radio Circle */
+.bp-radio {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  border: 1.5px solid #969E98;
+  background-color: #FFFFFF;
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease;
+}
+
+.bp-radio::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  transform: scale(0);
+  background-color: #1E3A2F;
+  transition: transform 0.12s ease;
+}
+
+.bp-radio:checked {
+  border-color: #1E3A2F;
+}
+
+.bp-radio:checked::before {
+  transform: scale(1);
+}
+
+/* Print-only container hidden on screen */
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: letter landscape;
+    margin: 0.35in;
+  }
+
+  html,
+  body {
+    background-color: #FFFFFF !important;
+    color: #1C2520 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  section.grid:not(.no-print) {
+    display: block !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-blueprint-wrapper {
+    display: block !important;
+    width: 100% !important;
+    border: 1px solid #C9C1B3 !important;
+    border-radius: 6px !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-svg-stage {
+    max-height: 4.9in !important;
+    padding: 0 !important;
+  }
+
+  .print-svg-stage svg {
+    width: 100% !important;
+    max-height: 4.8in !important;
+    height: auto !important;
+  }
+}

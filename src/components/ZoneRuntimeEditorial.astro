@@ -1,0 +1,163 @@
+---
+import { TOOL_ROUTES } from '../data/routes';
+
+export const ZONE_RUNTIME_FAQS = [
+  {
+    question: 'How do I measure my garden hose spigot GPM without a flow meter?',
+    answer:
+      'Place a standard 5-gallon bucket under your outdoor faucet, turn the valve fully open, and time how many seconds it takes to fill. Divide 300 by the number of seconds (for example, 60 seconds = 5.0 GPM).',
+  },
+  {
+    question: 'How many GPH can a 1/2-inch poly mainline carry in one zone?',
+    answer:
+      'A standard 1/2-inch (.600" ID) polyethylene mainline safely carries up to 200 GPH (3.3 GPM) without excessive friction loss. Upgrading your trunk to 3/4-inch poly expands zone capacity up to 480 GPH.',
+  },
+  {
+    question: 'Why should I only use 75% of my spigot flow capacity for drip irrigation?',
+    answer:
+      'Household water pressure fluctuates when indoor appliances run. Keeping total zone demand below 75% of your measured spigot flow preserves enough dynamic head to keep your 25 PSI pressure regulator operating steadily.',
+  },
+  {
+    question: 'What is hydrozoning, and why does mixing 0.5 GPH and 1.0 GPH beds trigger a warning?',
+    answer:
+      'Hydrozoning groups beds with matching precipitation rates on the same timer valve. If one bed applies 1.6 in/hr and another applies 0.4 in/hr on the same timer, one bed will drown before the other is hydrated.',
+  },
+  {
+    question: 'How many inches of water per week do raised vegetable beds need?',
+    answer:
+      'Most warm-season vegetables (tomatoes, peppers, squash) thrive on 1.0 to 1.5 inches of water per week during spring and summer, rising to 2.0 inches per week in arid heat waves.',
+  },
+];
+
+const companionTools = TOOL_ROUTES.filter((r) => r.href !== '/zone-gph-runtime/');
+---
+
+<article class="no-print mt-12 space-y-10 border-t border-[#DDD7CC] pt-10">
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+    <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+      <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+        The 5-Gallon Bucket Spigot Test
+      </h2>
+      <div class="mt-3 space-y-3 text-[15px] leading-relaxed text-[#38423C] max-w-[65ch]">
+        <p>
+          Before wiring multiple raised beds to a single hose-end timer, verify your outdoor
+          spigot&apos;s real flow rate. A 5-gallon bucket and a phone stopwatch give you an
+          accurate GPM reading in under a minute:
+        </p>
+        <div class="rounded-[8px] border border-[#DDD7CC] bg-white p-3.5 font-mono-num text-[13px] text-[#1E3A2F]">
+          Spigot GPM = 300 &divide; Seconds to Fill 5-Gallon Bucket
+        </div>
+        <p>
+          Multiply GPM by 60 to get GPH, then multiply by 0.75 for your safe working drip budget.
+        </p>
+      </div>
+    </section>
+
+    <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+      <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+        Mainline Limits &amp; Weekly Crop Demand
+      </h2>
+      <div class="mt-4 overflow-x-auto rounded-[8px] border border-[#DDD7CC] bg-white">
+        <table class="w-full text-left border-collapse text-[13.5px]">
+          <thead>
+            <tr class="border-b border-[#DDD7CC] bg-[#FAF9F5] text-[#5A645E]">
+              <th class="py-2 px-3 font-semibold">Crop / Season</th>
+              <th class="py-2 px-3 font-semibold">Weekly Target</th>
+              <th class="py-2 px-3 font-semibold">Schedule</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[#DDD7CC]/70 font-mono-num text-[#1C2520]">
+            <tr>
+              <td class="py-2 px-3 font-sans font-medium">Cool Greens &amp; Herbs</td>
+              <td class="py-2 px-3">0.75 – 1.00 in/wk</td>
+              <td class="py-2 px-3">3–4 days/wk</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-sans font-medium">Tomatoes &amp; Peppers</td>
+              <td class="py-2 px-3">1.00 – 1.50 in/wk</td>
+              <td class="py-2 px-3">3–4 days/wk</td>
+            </tr>
+            <tr>
+              <td class="py-2 px-3 font-sans font-medium">Peak Summer Heat</td>
+              <td class="py-2 px-3">1.75 – 2.00 in/wk</td>
+              <td class="py-2 px-3">5–7 days/wk</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="rounded-[10px] border border-[#DDD7CC] bg-white p-6">
+    <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+      Multi-Bed Zone Case Studies
+    </h2>
+    <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="rounded-[8px] border border-[#DDD7CC] bg-[#FAF9F5] p-5">
+        <h3 class="text-[16px] font-semibold text-[#1E3A2F]">
+          Case 1: 4-Bed Backyard Kitchen Garden (1/2&quot; Mainline)
+        </h3>
+        <p class="mt-2 text-[14.5px] leading-relaxed text-[#38423C]">
+          Four standard 4&apos; &times; 8&apos; beds with 12&quot; / 0.5 GPH grids draw 64.0 GPH
+          combined (32% of a 1/2&quot; mainline). Programming a single digital hose timer for{' '}
+          <span class="font-mono-num font-semibold">19 minutes every Monday, Wednesday, Friday, and Sunday</span>{' '}
+          delivers a steady 1.00 in/week across all 128 emitters.
+        </p>
+      </div>
+      <div class="rounded-[8px] border border-[#DDD7CC] bg-[#FAF9F5] p-5">
+        <h3 className="text-[16px] font-semibold text-[#1E3A2F]">
+          Case 2: 6-Bed Homestead Upgrading to 3/4&quot; Trunk
+        </h3>
+        <p class="mt-2 text-[14.5px] leading-relaxed text-[#38423C]">
+          Six 4&apos; &times; 12&apos; dense 6&quot; beds exceed 300 GPH, overloading a 1/2&quot;
+          mainline. Upgrading the trunk header to 3/4&quot; poly (480 GPH limit) or splitting into
+          two alternating timer zones restores full pressure to every emitter.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+    <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1C2520]">
+      Frequently Asked Questions
+    </h2>
+    <div class="mt-4 divide-y divide-[#DDD7CC]">
+      {
+        ZONE_RUNTIME_FAQS.map((faq) => (
+          <details class="group py-4 first:pt-2 last:pb-2" open>
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-[15.5px] font-semibold text-[#1C2520]">
+              <span>{faq.question}</span>
+              <span class="font-mono-num text-[13px] text-[#5A645E] group-open:rotate-45 transition-transform">
+                +
+              </span>
+            </summary>
+            <p class="mt-2 text-[14.5px] leading-relaxed text-[#38423C] max-w-[75ch]">
+              {faq.answer}
+            </p>
+          </details>
+        ))
+      }
+    </div>
+  </section>
+
+  <section>
+    <h2 class="font-[family-name:var(--font-display)] text-[20px] font-medium text-[#1C2520] mb-4">
+      Explore More RaisedBedGrid Tools
+    </h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      {
+        companionTools.map((tool) => (
+          <a
+            href={tool.href}
+            class="group rounded-[10px] border border-[#DDD7CC] bg-white p-4 hover:border-[#1E3A2F] transition-colors"
+          >
+            <div class="text-[14px] font-semibold text-[#1E3A2F] group-hover:underline">
+              {tool.navLabel}
+            </div>
+            <p class="mt-1.5 text-[12.5px] leading-snug text-[#5A645E]">{tool.description}</p>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+</article>

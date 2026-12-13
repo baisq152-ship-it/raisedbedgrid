@@ -1,0 +1,48 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import DripGridPlanner from '../components/DripGridPlanner';
+import DripGridEditorial, { DRIP_GRID_FAQS } from '../components/DripGridEditorial.astro';
+import { TOOL_ROUTES } from '../data/routes';
+import { SITE_URL } from '../data/site';
+
+const routeMeta = TOOL_ROUTES[0];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'RaisedBedGrid Raised Bed Drip Irrigation Planner',
+    url: `${SITE_URL}/`,
+    applicationCategory: 'UtilityApplication',
+    operatingSystem: 'Any',
+    offers: {
+      '@type': 'Offer',
+      price: '0',
+      priceCurrency: 'USD',
+    },
+    description: routeMeta.description,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: DRIP_GRID_FAQS.map((faq) => ({
+      '@type': 'Question',
+      name: faq.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: faq.answer,
+      },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={routeMeta.title}
+  description={routeMeta.description}
+  canonicalPath="/"
+  jsonLd={jsonLd}
+>
+  <DripGridPlanner client:load />
+  <DripGridEditorial />
+</BaseLayout>
