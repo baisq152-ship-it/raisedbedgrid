@@ -57,9 +57,9 @@ export default function SoilMixWorkbench() {
       <div className="print-only border-b-2 border-[#1E3A2F] pb-3 mb-4">
         <div className="flex items-baseline justify-between">
           <div>
-            <h1 className="font-[family-name:var(--font-display)] text-[22px] font-semibold text-[#1E3A2F]">
+            <div className="font-[family-name:var(--font-display)] text-[22px] font-semibold text-[#1E3A2F]">
               RaisedBedGrid — Raised Bed Soil Volume &amp; Mix Sheet
-            </h1>
+            </div>
             <p className="text-[12px] font-mono-num text-[#5A645E]">
               {input.bedCount}&times; ({formatDimensionFeetInches(input.widthFt, unit)} &times;{' '}
               {formatDimensionFeetInches(input.lengthFt, unit)} &times;{' '}
@@ -320,11 +320,11 @@ export default function SoilMixWorkbench() {
         <div className="print-blueprint-wrapper rounded-[10px] border border-[#DDD7CC] bg-white overflow-hidden">
           <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD7CC] bg-[#FAF9F5] px-5 py-3.5">
             <div>
-              <h1 className="text-[14px] font-bold tracking-[0.03em] text-[#1C2520] font-mono-num uppercase">
-                Soil Cutaway &amp; Mix Schematic &bull; {input.bedCount}&times;{' '}
-                {input.widthFt}&apos; &times; {input.lengthFt}&apos;
+              <h1 className="font-[family-name:var(--font-display)] text-[19px] sm:text-[21px] font-semibold leading-tight tracking-[-0.015em] text-[#1E3A2F]">
+                Raised Bed Soil Volume &amp; Mel&apos;s Mix ({input.bedCount}&times;{' '}
+                {input.widthFt}&apos; &times; {input.lengthFt}&apos;)
               </h1>
-              <p className="mt-0.5 text-[13px] text-[#5A645E] font-mono-num">
+              <p className="mt-0.5 text-[12.5px] text-[#5A645E] font-mono-num">
                 {formatVolumeSoil(result.totalWithSettlingCuFt, unit)} ({result.totalCubicYards}{' '}
                 yd&sup3;) &mdash; {result.retailBagCount} Bags @ {input.bagSizeCuFt} cu ft
               </p>

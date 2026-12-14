@@ -77,9 +77,9 @@ export default function SquareFootWorkbench() {
       <div className="print-only border-b-2 border-[#1E3A2F] pb-3 mb-4">
         <div className="flex items-baseline justify-between">
           <div>
-            <h1 className="font-[family-name:var(--font-display)] text-[22px] font-semibold text-[#1E3A2F]">
+            <div className="font-[family-name:var(--font-display)] text-[22px] font-semibold text-[#1E3A2F]">
               RaisedBedGrid — Square Foot &amp; Drip Alignment Map
-            </h1>
+            </div>
             <p className="text-[12px] font-mono-num text-[#5A645E]">
               {formatDimensionFeetInches(widthFt, unit)} &times;{' '}
               {formatDimensionFeetInches(lengthFt, unit)} ({result.totalSquares} Squares) •{' '}
@@ -280,12 +280,12 @@ export default function SquareFootWorkbench() {
         <div className="print-blueprint-wrapper rounded-[10px] border border-[#DDD7CC] bg-white overflow-hidden">
           <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD7CC] bg-[#FAF9F5] px-5 py-3.5">
             <div>
-              <h1 className="text-[14px] font-bold tracking-[0.03em] text-[#1C2520] font-mono-num uppercase">
-                Square Foot &amp; Drip Grid &bull; {widthFt}&apos; &times; {lengthFt}&apos;
+              <h1 className="font-[family-name:var(--font-display)] text-[19px] sm:text-[21px] font-semibold leading-tight tracking-[-0.015em] text-[#1E3A2F]">
+                Square Foot Gardening &amp; Drip Grid ({widthFt}&apos; &times; {lengthFt}&apos;)
               </h1>
-              <p className="mt-0.5 text-[13px] text-[#5A645E] font-mono-num">
-                {result.totalSquares} Squares &mdash; {result.totalPlants} Plants &bull; Click any
-                square to paint crops
+              <p className="mt-0.5 text-[12.5px] text-[#5A645E] font-mono-num">
+                {result.totalSquares} Planting Squares &mdash; {result.totalPlants} Plants &bull;
+                Click any square to paint crops
               </p>
             </div>
 
