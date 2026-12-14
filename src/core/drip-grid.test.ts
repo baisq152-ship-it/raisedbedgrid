@@ -274,4 +274,47 @@ describe('formatPartsListText', () => {
     expect(txt).toContain('U-Shape');
     expect(txt).toContain('Walkway');
   });
+
+  it('models thin-wall 0.1" metal Vego 17" (3.5x6.5) and Vego U-Shape (7x8.5) beds', () => {
+    const vegoRect = calculateDripGrid({
+      bedShape: 'rectangle',
+      lengthFt: 6.5,
+      widthFt: 3.5,
+      heightIn: 17,
+      wallThicknessIn: 0.1,
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    });
+    expect(vegoRect.wallThicknessIn).toBe(0.1);
+    expect(vegoRect.interiorLengthIn).toBeCloseTo(77.8, 1);
+    expect(vegoRect.interiorWidthIn).toBeCloseTo(41.8, 1);
+    expect(vegoRect.wettingCoveragePct).toBeGreaterThanOrEqual(94);
+
+    const vegoRect9In = calculateDripGrid({
+      bedShape: 'rectangle',
+      lengthFt: 6.5,
+      widthFt: 3.5,
+      heightIn: 17,
+      wallThicknessIn: 0.1,
+      soilType: 'loam',
+      emitterSpacingIn: 9,
+      emitterFlowGph: 0.5,
+    });
+    expect(vegoRect9In.wettingCoveragePct).toBe(100);
+
+    const vegoU = calculateDripGrid({
+      bedShape: 'u-shape',
+      lengthFt: 8.5,
+      widthFt: 7,
+      armWidthFt: 2.5,
+      heightIn: 17,
+      wallThicknessIn: 0.1,
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    });
+    expect(vegoU.walkwayWidthFt).toBe(3.5);
+    expect(vegoU.wettingCoveragePct).toBeGreaterThanOrEqual(95);
+  });
 });

@@ -48,12 +48,16 @@ function computeHeroSpecs(p: PresetPlan): string[] {
     ];
   }
   const r = calculateSoilMix(p.initialInput);
-  return [
+  const specs = [
     `${p.initialInput.widthFt}' × ${p.initialInput.lengthFt}' × ${p.initialInput.heightIn}"`,
     `${r.totalWithSettlingCuFt.toFixed(1)} cu ft (${r.totalCubicYards} yd³)`,
     `${r.retailBagCount} Bags @ ${p.initialInput.bagSizeCuFt} cu ft`,
     `${r.saturatedWetWeightLbs} lbs Wet Weight`,
   ];
+  if (p.initialInput.bottomFillerIn > 0) {
+    specs[3] = `Hugelkultur Saves ${r.fillerVolumeCuFt.toFixed(1)} cu ft`;
+  }
+  return specs;
 }
 
 const heroSpecs = computeHeroSpecs(plan);
@@ -316,6 +320,14 @@ const jsonLd = [
           }
         </div>
       </section>
+
+      {
+        plan.brandDisclaimer && (
+          <p class="rounded-[8px] border border-[#DDD7CC] bg-[#FAF9F5] px-4 py-3 text-[12.5px] leading-relaxed text-[#5A645E]">
+            {plan.brandDisclaimer}
+          </p>
+        )
+      }
     </article>
   </div>
 </BaseLayout>

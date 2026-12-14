@@ -46,6 +46,7 @@ const DEFAULT_INPUT: SoilMixInput = {
   recipe: 'mels-mix',
   bagSizeCuFt: 1.5,
   includeSettlingBuffer: true,
+  cornerStyle: 'square',
 };
 
 function sliderStyle(value: number, min: number, max: number): CSSProperties {
@@ -184,6 +185,122 @@ export default function SoilMixWorkbench({
               Bed Cavity
             </h2>
 
+            {/* Quick Kit Presets (Wood & Popular Modular Metal Beds) */}
+            <div>
+              <div className="text-[12px] font-medium text-[#5A645E] mb-1.5">Quick Kit Presets:</div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    {
+                      label: '4×8 Wood (12")',
+                      patch: {
+                        lengthFt: 8,
+                        widthFt: 4,
+                        heightIn: 12,
+                        wallThicknessIn: 1.5,
+                        bottomFillerIn: 0,
+                        cornerStyle: 'square' as const,
+                      },
+                    },
+                    {
+                      label: 'Vego 17" (3.5×6.5)',
+                      patch: {
+                        lengthFt: 6.5,
+                        widthFt: 3.5,
+                        heightIn: 17,
+                        wallThicknessIn: 0.1,
+                        bottomFillerIn: 0,
+                        cornerStyle: 'rounded' as const,
+                      },
+                    },
+                    {
+                      label: 'Vego 32" Tall',
+                      patch: {
+                        lengthFt: 6.5,
+                        widthFt: 3.5,
+                        heightIn: 32,
+                        wallThicknessIn: 0.1,
+                        bottomFillerIn: 14,
+                        cornerStyle: 'rounded' as const,
+                      },
+                    },
+                    {
+                      label: 'Birdies 29" (3×6)',
+                      patch: {
+                        lengthFt: 6,
+                        widthFt: 3,
+                        heightIn: 29,
+                        wallThicknessIn: 0.1,
+                        bottomFillerIn: 13,
+                        cornerStyle: 'rounded' as const,
+                      },
+                    },
+                  ] as const
+                ).map((preset) => {
+                  const active =
+                    input.lengthFt === preset.patch.lengthFt &&
+                    input.widthFt === preset.patch.widthFt &&
+                    input.heightIn === preset.patch.heightIn &&
+                    Math.abs(input.wallThicknessIn - preset.patch.wallThicknessIn) < 0.05;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => setInput((prev) => ({ ...prev, ...preset.patch }))}
+                      className={`rounded-[7px] border px-2 py-1.5 text-[11.5px] font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'border-[#1E3A2F] bg-[#1E3A2F] text-white'
+                          : 'border-[#DDD7CC] bg-white text-[#1C2520] hover:border-[#1E3A2F]'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Wall Construction Toggle */}
+            <div>
+              <div className="text-[12px] font-medium text-[#5A645E] mb-1.5">Wall Construction:</div>
+              <div className="grid grid-cols-2 rounded-[8px] border border-[#DDD7CC] bg-white p-0.5 gap-0.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInput((prev) => ({
+                      ...prev,
+                      wallThicknessIn: 1.5,
+                      cornerStyle: 'square',
+                    }))
+                  }
+                  className={`rounded-[6px] py-1.5 text-[11.5px] font-semibold transition-colors cursor-pointer ${
+                    input.wallThicknessIn > 0.25
+                      ? 'bg-[#1E3A2F] text-white'
+                      : 'text-[#5A645E] hover:text-[#1C2520]'
+                  }`}
+                >
+                  Wood 1.5&quot;
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInput((prev) => ({
+                      ...prev,
+                      wallThicknessIn: 0.1,
+                      cornerStyle: 'rounded',
+                    }))
+                  }
+                  className={`rounded-[6px] py-1.5 text-[11.5px] font-semibold transition-colors cursor-pointer ${
+                    input.wallThicknessIn <= 0.25
+                      ? 'bg-[#1E3A2F] text-white'
+                      : 'text-[#5A645E] hover:text-[#1C2520]'
+                  }`}
+                >
+                  Metal 0.1&quot; Oval
+                </button>
+              </div>
+            </div>
+
             <div>
               <div className="flex items-center justify-between text-[13.5px] mb-1.5">
                 <label htmlFor="sm-len" className="font-medium text-[#1C2520]">
@@ -198,7 +315,7 @@ export default function SoilMixWorkbench({
                 type="range"
                 min={2}
                 max={24}
-                step={1}
+                step={0.5}
                 value={input.lengthFt}
                 style={sliderStyle(input.lengthFt, 2, 24)}
                 onChange={(e) =>
@@ -246,7 +363,7 @@ export default function SoilMixWorkbench({
                 type="range"
                 min={6}
                 max={36}
-                step={2}
+                step={1}
                 value={input.heightIn}
                 style={sliderStyle(input.heightIn, 6, 36)}
                 onChange={(e) =>
@@ -529,6 +646,8 @@ export default function SoilMixWorkbench({
           lengthFt: input.lengthFt,
           widthFt: input.widthFt,
           heightIn: input.heightIn,
+          wallThicknessIn: input.wallThicknessIn,
+          cornerStyle: input.cornerStyle,
           lateralRunLengthFt: input.lengthFt,
         }}
         headingLabel={`${input.widthFt}' × ${input.lengthFt}' Bed`}

@@ -32,7 +32,8 @@ export default function SoilMixSvg({ result, unit }: SoilMixSvgProps) {
   const pxPerIn = Math.min(maxBoxH / 36, 12);
   const bedH = Math.max(110, Math.min(maxBoxH, input.heightIn * pxPerIn));
   const boxTopY = boxBottomY - bedH;
-  const wallPx = 14;
+  const isMetalWall = input.wallThicknessIn <= 0.25;
+  const wallPx = isMetalWall ? 7 : 14;
   const innerX = boxX + wallPx;
   const innerW = boxW - 2 * wallPx;
 
@@ -200,17 +201,43 @@ export default function SoilMixSvg({ result, unit }: SoilMixSvgProps) {
         </g>
       )}
 
-      {/* Left & Right Cedar Timber Walls */}
-      <rect x={boxX} y={boxTopY} width={wallPx} height={bedH} fill="#D4B486" stroke="#8E6C47" strokeWidth="1.2" />
+      {/* Left & Right Bed Walls (Corrugated Metal or Cedar Timber) */}
+      <rect
+        x={boxX}
+        y={boxTopY}
+        width={wallPx}
+        height={bedH}
+        fill={isMetalWall ? '#7B888D' : '#D4B486'}
+        stroke={isMetalWall ? '#3E4A4F' : '#8E6C47'}
+        strokeWidth="1.2"
+      />
       <rect
         x={boxX + boxW - wallPx}
         y={boxTopY}
         width={wallPx}
         height={bedH}
-        fill="#D4B486"
-        stroke="#8E6C47"
+        fill={isMetalWall ? '#7B888D' : '#D4B486'}
+        stroke={isMetalWall ? '#3E4A4F' : '#8E6C47'}
         strokeWidth="1.2"
       />
+      {isMetalWall && (
+        <>
+          <rect x={boxX - 1.5} y={boxTopY - 2} width={wallPx + 3} height="5" rx="2" fill="#1C2520" />
+          <rect
+            x={boxX + boxW - wallPx - 1.5}
+            y={boxTopY - 2}
+            width={wallPx + 3}
+            height="5"
+            rx="2"
+            fill="#1C2520"
+          />
+        </>
+      )}
+      {isMetalWall && input.cornerStyle === 'rounded' && (
+        <text x={boxX} y={boxBottomY + 16} fontSize="10.5" fill="#5A645E" className="font-mono-num">
+          0.1&quot; Metal Wall (Rounded Corners)
+        </text>
+      )}
 
       {/* Right Summary Cards inside SVG */}
       <g transform="translate(556, 84)">

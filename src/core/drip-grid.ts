@@ -25,6 +25,7 @@ export interface DripGridInput {
   widthFt: number;
   armWidthFt?: number;
   heightIn: number;
+  wallThicknessIn?: number;
   soilType: SoilType;
   emitterSpacingIn: EmitterSpacingIn;
   emitterFlowGph: EmitterFlowGph;
@@ -194,12 +195,17 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
   const walkwayWidthFt =
     bedShape === 'u-shape' ? Number((lengthFt - 2 * armWidthFt).toFixed(2)) : null;
 
+  const wallThicknessIn = Number(
+    clamp(rawInput.wallThicknessIn ?? DEFAULT_WALL_THICKNESS_IN, 0.1, 3.5).toFixed(2)
+  );
+
   const input: DripGridInput = {
     bedShape,
     lengthFt,
     widthFt,
     armWidthFt,
     heightIn: clamp(rawInput.heightIn, 6, 36),
+    wallThicknessIn,
     soilType: rawInput.soilType in SOIL_SPECS ? rawInput.soilType : 'loam',
     emitterSpacingIn: ([6, 9, 12, 18].includes(rawInput.emitterSpacingIn)
       ? rawInput.emitterSpacingIn
@@ -207,7 +213,6 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
     emitterFlowGph: rawInput.emitterFlowGph === 1.0 ? 1.0 : 0.5,
   };
 
-  const wallThicknessIn = DEFAULT_WALL_THICKNESS_IN;
   const externalLengthIn = Number((input.lengthFt * 12).toFixed(2));
   const externalWidthIn = Number((input.widthFt * 12).toFixed(2));
   const armWidthIn = Number((armWidthFt * 12).toFixed(2));

@@ -12,6 +12,8 @@ export interface PresetPlanBase {
   href: `/plans/${string}/`;
   sizeLabel: string;
   categoryLabel: 'Drip Irrigation' | 'Lumber Cut List' | "Soil & Mel's Mix";
+  bedConstruction?: 'wood' | 'metal-modular';
+  brandDisclaimer?: string;
   parentToolHref: '/' | '/lumber-cut/' | '/soil-mix/';
   parentToolLabel: string;
   title: string;
@@ -61,9 +63,12 @@ export const PLANS_HUB_META = {
   href: '/plans/',
   title: 'Raised Garden Bed Blueprint Plans by Size | RaisedBedGrid',
   description:
-    'Free printable raised garden bed drip irrigation, L-shaped, U-shaped, cedar lumber cut list, and soil volume blueprints.',
+    'Free printable raised bed drip, Vego & Birdies modular metal, L/U-shaped, cedar lumber cut list, and soil volume blueprints.',
   lastmod: '2026-12-14',
 } as const;
+
+const METAL_BRAND_DISCLAIMER =
+  'Independent compatibility blueprint by RaisedBedGrid. Not affiliated with, sponsored by, or endorsed by Vego Garden or Birdies Garden Products. Verify final panel measurements against your kit manual.';
 
 export const PRESET_PLANS: PresetPlan[] = [
   {
@@ -1206,6 +1211,756 @@ export const PRESET_PLANS: PresetPlan[] = [
       },
     ],
     relatedSlugs: ['l-shaped-drip-irrigation', '4x8-drip-irrigation', '4x4-drip-irrigation'],
+  },
+  {
+    slug: 'vego-17-inch-9-in-1-soil-calculator',
+    href: '/plans/vego-17-inch-9-in-1-soil-calculator/',
+    toolType: 'soil-mix',
+    bedConstruction: 'metal-modular',
+    brandDisclaimer: METAL_BRAND_DISCLAIMER,
+    sizeLabel: 'Vego 17" 9-in-1',
+    categoryLabel: "Soil & Mel's Mix",
+    parentToolHref: '/soil-mix/',
+    parentToolLabel: 'Open Full Soil Mix Calculator',
+    title: 'Vego 17" 9-in-1 Raised Bed Soil Calculator | RaisedBedGrid',
+    description:
+      "Exact soil volume, rounded-corner oval deduction, and Mel's Mix bag counts for Vego Garden 17\" 9-in-1 metal raised beds (3.5×6.5 ft and all 9 layouts).",
+    h1: 'Vego 17" 9-in-1 Raised Bed Soil Calculator Blueprint',
+    subtitle:
+      'Thin 0.1" corrugated steel walls with rounded oval corners hold ~30.6 cu ft (21 bags @ 1.5 cu ft) across the classic 3.5\' × 6.5\' footprint.',
+    lastmod: '2026-12-14',
+    initialInput: {
+      lengthFt: 6.5,
+      widthFt: 3.5,
+      heightIn: 17,
+      bedCount: 1,
+      wallThicknessIn: 0.1,
+      topHeadspaceIn: 1.5,
+      bottomFillerIn: 0,
+      recipe: 'mels-mix',
+      bagSizeCuFt: 1.5,
+      includeSettlingBuffer: true,
+      cornerStyle: 'rounded',
+    },
+    engineeringNotes: {
+      heading: 'Why Modular Metal Soil Math Differs from Wood Beds',
+      intro:
+        'Using a standard 2×6 wood bed calculator overstates or understates corrugated metal kits because steel panels are 0.1" thick and curve inward at the corners.',
+      bullets: [
+        {
+          label: '0.1" Corrugated Wall vs. 1.5" Cedar',
+          detail:
+            'Wood walls eat 3 inches of interior length and width. Thin Aluzinc panels give you nearly the full 41.8" × 77.8" interior planting span.',
+        },
+        {
+          label: 'Rounded Oval Corner Deduction (~0.86 sq ft)',
+          detail:
+            'Four 12-inch radius curved corner panels remove ~0.86 sq ft of footprint compared to a sharp-cornered rectangle—saving ~1.1 cu ft of potting mix per bed.',
+        },
+        {
+          label: '17" Standard Root Depth',
+          detail:
+            'With 1.5" of watering headspace, a 17" metal bed provides 15.5" of active soil—deep enough for indeterminate tomatoes, peppers, and carrots without bottom filler.',
+        },
+      ],
+    },
+    pitfalls: {
+      heading: 'Common Vego 17" Filling Mistakes',
+      items: [
+        {
+          title: 'Overfilling past the rubber safety trim',
+          fix: 'Stop soil 1.5 inches below the top edge so mulch and drip irrigation water do not wash over the steel lip.',
+        },
+        {
+          title: 'Forgetting internal bracing rods',
+          fix: 'Install the stainless cross-bracing rods before filling past 8 inches so wet soil weight does not bow the long sidewalls outward.',
+        },
+        {
+          title: 'Using heavy bagged clay topsoil',
+          fix: 'Avoid dense 72 lb/cu ft topsoil in metal beds; use a 35–38 lb/cu ft compost/coir/vermiculite blend for rapid drainage.',
+        },
+      ],
+    },
+    cropOrBuildGuide: {
+      heading: 'Vego 17" 9-in-1 All 9 Panel Configurations (Soil Reference)',
+      summary:
+        'Every 9-in-1 kit uses the exact same panels—choose the shape that fits your yard path clearance.',
+      col1Label: 'Configuration',
+      col2Label: 'Footprint & Depth',
+      col3Label: 'Est. Soil Volume (+10% Settling)',
+      rows: [
+        {
+          zone: 'Classic Oval (Default)',
+          spec: '3.5\' × 6.5\' × 17"',
+          note: '~30.6 cu ft (1.13 cu yd) — ~21 bags @ 1.5 cu ft',
+        },
+        {
+          zone: 'Long Narrow Bed',
+          spec: '2.0\' × 8.0\' × 17"',
+          note: '~21.6 cu ft (0.80 cu yd) — ~15 bags @ 1.5 cu ft',
+        },
+        {
+          zone: 'Jumbo Square',
+          spec: '5.0\' × 5.0\' × 17"',
+          note: '~34.0 cu ft (1.26 cu yd) — ~23 bags @ 1.5 cu ft',
+        },
+        {
+          zone: 'Medium Rectangle',
+          spec: '3.5\' × 5.0\' × 17"',
+          note: '~23.4 cu ft (0.87 cu yd) — ~16 bags @ 1.5 cu ft',
+        },
+        {
+          zone: 'Narrow Long / Compact',
+          spec: '2.0\' × 6.5\' × 17"',
+          note: '~17.4 cu ft (0.64 cu yd) — ~12 bags @ 1.5 cu ft',
+        },
+      ],
+    },
+    faqs: [
+      {
+        question: 'How many bags of soil does a 17-inch Vego 9-in-1 raised bed take?',
+        answer:
+          'In the classic 3.5\' × 6.5\' layout with 1.5" headspace and a 10% settling allowance, expect ~30.6 cu ft—about 21 bags of 1.5 cu ft potting mix or 16 bags of 2.0 cu ft mix.',
+      },
+      {
+        question: 'Do I need Hugelkultur logs in a 17-inch tall metal bed?',
+        answer:
+          'Usually no. At 17 inches tall, keeping the full 15.5 inches of soil gives deep-rooted tomatoes and brassicas room to thrive. Reserve Hugelkultur bases for 29"–32" extra-tall beds.',
+      },
+      {
+        question: 'Should I put cardboard at the bottom of a Vego 17" bed?',
+        answer:
+          'Yes—lay two overlapping sheets of plain brown cardboard on top of grass or weeds before filling to smother turf while letting earthworms migrate upward.',
+      },
+      {
+        question: 'Is bulk soil cheaper than bagged mix for multiple Vego beds?',
+        answer:
+          'Once you fill two or more 9-in-1 beds (exceeding ~1.5 cubic yards), bulk landscape delivery of compost/soil blend usually costs 35–50% less than retail bags.',
+      },
+    ],
+    relatedSlugs: [
+      'vego-32-inch-extra-tall-soil-hugelkultur',
+      'vego-17-inch-drip-irrigation-layout',
+      'vego-u-shaped-drip-irrigation',
+      'birdies-29-inch-tall-soil-hugelkultur',
+    ],
+  },
+  {
+    slug: 'vego-32-inch-extra-tall-soil-hugelkultur',
+    href: '/plans/vego-32-inch-extra-tall-soil-hugelkultur/',
+    toolType: 'soil-mix',
+    bedConstruction: 'metal-modular',
+    brandDisclaimer: METAL_BRAND_DISCLAIMER,
+    sizeLabel: 'Vego 32" Tall',
+    categoryLabel: "Soil & Mel's Mix",
+    parentToolHref: '/soil-mix/',
+    parentToolLabel: 'Open Full Soil Mix Calculator',
+    title: 'Vego 32" Extra Tall Soil & Hugelkultur Plan | RaisedBedGrid',
+    description:
+      'Save ~50% on potting mix in a 32" Vego Garden extra tall raised bed using a 14-inch Hugelkultur log base, exact cubic yard math, and bag counts.',
+    h1: 'Vego 32" Extra Tall Soil & Hugelkultur Layer Blueprint',
+    subtitle:
+      'A 14" bottom layer of hardwood logs, sticks, and leaves cuts topsoil demand by ~25.5 cu ft—leaving 16.5" of rich active root zone on top.',
+    lastmod: '2026-12-14',
+    initialInput: {
+      lengthFt: 6.5,
+      widthFt: 3.5,
+      heightIn: 32,
+      bedCount: 1,
+      wallThicknessIn: 0.1,
+      topHeadspaceIn: 1.5,
+      bottomFillerIn: 14,
+      recipe: 'mels-mix',
+      bagSizeCuFt: 1.5,
+      includeSettlingBuffer: true,
+      cornerStyle: 'rounded',
+    },
+    engineeringNotes: {
+      heading: 'How Hugelkultur Slashes 32" Metal Bed Filling Costs',
+      intro:
+        'Filling a 32-inch tall bed top-to-bottom with bagged potting mix costs hundreds of dollars. Most vegetable roots only need the top 14–18 inches.',
+      bullets: [
+        {
+          label: '14" Bottom Biomass Base (Saves ~25.5 cu ft)',
+          detail:
+            'Pack untreated hardwood logs, pruned branches, and shredded autumn leaves in the bottom 14 inches to act as a slow-release moisture sponge.',
+        },
+        {
+          label: '16.5" Active Growing Zone on Top',
+          detail:
+            'Leaving 1.5" headspace plus 14" Hugelkultur base leaves 16.5" of premium soil (~32.6 cu ft with +10% settling)—ideal for tomatoes and root crops.',
+        },
+        {
+          label: 'Avoid Cedar/Walnut Logs in the Base',
+          detail:
+            'Use oak, maple, birch, or fruitwood branches; avoid black walnut (juglone toxicity) and pressure-treated lumber.',
+        },
+      ],
+    },
+    pitfalls: {
+      heading: 'Extra-Tall 32" Hugelkultur Mistakes',
+      items: [
+        {
+          title: 'Leaving hollow air pockets around big logs',
+          fix: 'Pack twigs, woodchips, and damp leaves tightly between logs and water thoroughly before adding topsoil so the bed does not sink 6 inches later.',
+        },
+        {
+          title: 'Using fresh green grass clippings only',
+          fix: 'Mix brown woody material (70%) with green leaves/compost (30%) to prevent anaerobic odor and nitrogen tie-up.',
+        },
+        {
+          title: 'Skipping the bracing rods on 32" panels',
+          fix: 'Install every stainless tie-rod provided—32-inch saturated soil exerts substantial outward hydrostatic pressure.',
+        },
+      ],
+    },
+    cropOrBuildGuide: {
+      heading: '32" Vego Bed Layering Schedule (3.5\' × 6.5\' Oval)',
+      summary:
+        'Build from bottom to top in four distinct layers for drainage, water retention, and minimal settling.',
+      col1Label: 'Layer Depth (from grade)',
+      col2Label: 'Material',
+      col3Label: 'Purpose & Volume',
+      rows: [
+        {
+          zone: '0" – 2"',
+          spec: 'Plain Cardboard',
+          note: 'Weed barrier over native turf; wet down immediately',
+        },
+        {
+          zone: '2" – 10"',
+          spec: 'Untreated Logs & Limbs',
+          note: 'Core Hugelkultur sponge (~14.5 cu ft displaced)',
+        },
+        {
+          zone: '10" – 14"',
+          spec: 'Twigs, Leaves & Woodchips',
+          note: 'Fills voids between logs (~11.0 cu ft displaced)',
+        },
+        {
+          zone: '14" – 30.5"',
+          spec: "Mel's Mix / Compost Blend",
+          note: '16.5" active root soil (~32.6 cu ft incl. +10% settling)',
+        },
+      ],
+    },
+    faqs: [
+      {
+        question: 'How much soil does a 32" Vego 9-in-1 bed need with Hugelkultur?',
+        answer:
+          'With a 14" log/branch base and 1.5" top headspace, a 3.5\' × 6.5\' Vego 32" bed needs ~32.6 cu ft of soil (~22 bags of 1.5 cu ft mix) instead of ~58+ cu ft.',
+      },
+      {
+        question: 'Will logs in the bottom steal nitrogen from my vegetables?',
+        answer:
+          'Only at the immediate wood-soil interface. Because 16.5 inches of finished compost/potting mix sits above the logs, vegetable feeder roots stay well-nourished.',
+      },
+      {
+        question: 'What is the wet weight of a filled 32" Vego bed?',
+        answer:
+          'Even with lightweight Mel\'s Mix, the top soil alone weighs ~1,140 lbs saturated—always place 32" beds on ground/patio soil rather than wooden balconies.',
+      },
+      {
+        question: 'Can I adjust the Hugelkultur depth in the blueprint above?',
+        answer:
+          'Yes—drag the "Hugelkultur Base" slider in the left sidebar from 0" to 16" to watch bag counts and dollar savings update live.',
+      },
+    ],
+    relatedSlugs: [
+      'vego-17-inch-9-in-1-soil-calculator',
+      'birdies-29-inch-tall-soil-hugelkultur',
+      'vego-17-inch-drip-irrigation-layout',
+      'vego-u-shaped-drip-irrigation',
+    ],
+  },
+  {
+    slug: 'vego-17-inch-drip-irrigation-layout',
+    href: '/plans/vego-17-inch-drip-irrigation-layout/',
+    toolType: 'drip-grid',
+    bedConstruction: 'metal-modular',
+    brandDisclaimer: METAL_BRAND_DISCLAIMER,
+    sizeLabel: 'Vego 17" Drip',
+    categoryLabel: 'Drip Irrigation',
+    parentToolHref: '/',
+    parentToolLabel: 'Open Full Drip Grid Planner',
+    title: 'Vego 17" Raised Bed Drip Irrigation Layout | RaisedBedGrid',
+    description:
+      'No-drill drip irrigation blueprint for Vego 17" 9-in-1 metal beds (3.5×6.5 ft): 9-inch emitter grid for 100% coverage, riser routing, and full BOM.',
+    h1: 'Vego 17" Metal Raised Bed Drip Irrigation Blueprint',
+    subtitle:
+      'Four 1/4" emitter lines spaced 9 inches apart across a 41.8" × 77.8" interior metal cavity deliver 100% loam wetting coverage without drilling steel panels.',
+    lastmod: '2026-12-14',
+    initialInput: {
+      bedShape: 'rectangle',
+      lengthFt: 6.5,
+      widthFt: 3.5,
+      heightIn: 17,
+      wallThicknessIn: 0.1,
+      soilType: 'loam',
+      emitterSpacingIn: 9,
+      emitterFlowGph: 0.5,
+    },
+    engineeringNotes: {
+      heading: 'Irrigating Modular Metal Beds Without Drilling Steel',
+      intro:
+        'Corrugated Aluzinc steel beds cannot take galvanized U-clamps or wood screws without risking rust. Route supply lines cleanly over or under the bed instead.',
+      bullets: [
+        {
+          label: '9" Grid Eliminates 3.5\' Edge Dry Spots',
+          detail:
+            'Because a 3.5\' (42") Vego bed is 6 inches narrower than a 4×8 wood bed, 12" spacing leaves slight edge gaps (~94.5%); tightening to 9" achieves 100% wetting overlap.',
+        },
+        {
+          label: 'Over-the-Rim Riser or Under-Panel Entry',
+          detail:
+            'Bring 1/2" poly tubing up the outside corner and over the rubber safety trim using two 1/2" elbows, or trench 3" under the bottom panel lip for an invisible riser.',
+        },
+        {
+          label: 'Stake 1/4" Lines Against Metal Wall Heat',
+          detail:
+            'Dark metal sidewalls warm up in summer afternoon sun; anchor emitter lines at least 3 inches inside the steel rim with 6" landscape staples.',
+        },
+      ],
+    },
+    pitfalls: {
+      heading: 'Common Metal Bed Drip Mistakes',
+      items: [
+        {
+          title: 'Drilling holes through corrugated steel panels',
+          fix: 'Drilling voids anti-corrosion coatings at the raw edge. Use two 90° elbows over the rubber trim or route under the base.',
+        },
+        {
+          title: 'Running 1/4" tubing straight up from the ground',
+          fix: 'Keep 1/2" poly up to soil level inside the bed before punching 1/4" barbs so risers do not kink over the top edge.',
+        },
+        {
+          title: 'Using 1.0 GPH emitters in sandy potting mixes',
+          fix: 'Lightweight raised bed mixes drain vertically fast; 0.5 GPH emitters encourage wider lateral capillary spread.',
+        },
+      ],
+    },
+    cropOrBuildGuide: {
+      heading: 'Vego 17" (3.5\' × 6.5\') Drip Row Layout',
+      summary:
+        'Four parallel 1/4" emitter lines run lengthwise down the 6.5 ft axis, tapped off a single 1/2" header.',
+      col1Label: 'Lateral Row',
+      col2Label: 'Specs',
+      col3Label: 'Best Crop Alignment',
+      rows: [
+        {
+          zone: 'Outer North & South Rows (1 & 4)',
+          spec: '8 emitters @ 9" (4.0 GPH each)',
+          note: 'Spinach, lettuce, bush beans, herbs 4–5" inside metal rim',
+        },
+        {
+          zone: 'Inner Center Rows (2 & 3)',
+          spec: '8 emitters @ 9" (4.0 GPH each)',
+          note: 'Tomatoes, peppers, eggplant, and trellised cucumbers',
+        },
+        {
+          zone: '1/2" Poly Header',
+          spec: '~4 ft header + 2 elbows',
+          note: 'Rises cleanly over the rubber trim at one short end',
+        },
+      ],
+    },
+    faqs: [
+      {
+        question: 'Do I have to drill my Vego metal bed to install drip irrigation?',
+        answer:
+          'No. Route 1/2" poly mainline up the outside corner and over the rubber top trim with two 90-degree elbows, or trench it 3 inches beneath the bottom edge.',
+      },
+      {
+        question: 'Why does this blueprint recommend 9" spacing instead of 12" for Vego 3.5×6.5 beds?',
+        answer:
+          'At 41.8" interior width, 12" spacing fits 3 rows with ~94.5% coverage, leaving slight dry edges. Four rows at 9" spacing achieve 100% overlapping coverage.',
+      },
+      {
+        question: 'How long should I run a 16.0 GPH Vego 17" drip grid?',
+        answer:
+          'At 16.0 GPH across 22.4 sq ft, the bed applies ~1.15 inches/hour—so a 25–30 minute cycle twice or three times weekly delivers 1.0–1.5 inches.',
+      },
+      {
+        question: 'Can I link multiple Vego beds to one faucet timer?',
+        answer:
+          'Yes—at 16.0 GPH per bed, a standard 5 GPM (300 GPH) garden spigot easily runs 10–12 Vego beds on one 1/2" poly mainline.',
+      },
+    ],
+    relatedSlugs: [
+      'vego-17-inch-9-in-1-soil-calculator',
+      'vego-u-shaped-drip-irrigation',
+      'birdies-15-inch-drip-irrigation-layout',
+      '3x6-drip-irrigation',
+    ],
+  },
+  {
+    slug: 'vego-u-shaped-drip-irrigation',
+    href: '/plans/vego-u-shaped-drip-irrigation/',
+    toolType: 'drip-grid',
+    bedConstruction: 'metal-modular',
+    brandDisclaimer: METAL_BRAND_DISCLAIMER,
+    sizeLabel: 'Vego U-Shape',
+    categoryLabel: 'Drip Irrigation',
+    parentToolHref: '/',
+    parentToolLabel: 'Open Full Drip Grid Planner',
+    title: 'Vego U-Shaped Metal Bed Drip Layout (7×8.5) | RaisedBedGrid',
+    description:
+      'Printable drip irrigation schematic for 7×8.5 ft Vego U-shaped metal beds with a 3.5 ft center walkway, zero overspray, and a complete parts list.',
+    h1: 'Vego U-Shaped Metal Raised Bed Drip Blueprint (7\' × 8.5\')',
+    subtitle:
+      'A 3.5-foot ergonomic center walkway flanked by two 2.5-foot side wings and a top bridge—irrigated from one continuous 1/2" crossbar manifold.',
+    lastmod: '2026-12-14',
+    initialInput: {
+      bedShape: 'u-shape',
+      lengthFt: 8.5,
+      widthFt: 7,
+      armWidthFt: 2.5,
+      heightIn: 17,
+      wallThicknessIn: 0.1,
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    },
+    engineeringNotes: {
+      heading: 'Engineering Drip Zones Around a U-Shaped Metal Walkway',
+      intro:
+        'A 7\' × 8.5\' Vego U-shaped bed surrounds a 3.5\' central harvest path. Running one continuous 1/2" header across the back wall keeps all walkways trip-free.',
+      bullets: [
+        {
+          label: '3.5 ft Center Walkway Clearance',
+          detail:
+            'With 2.5 ft arms across an 8.5 ft span, the open bay measures 3.5 ft wide—ample room for a kneeling bench or garden cart.',
+        },
+        {
+          label: 'Top Crossbar Manifold Feeds All 3 Wings',
+          detail:
+            'A single 1/2" poly header runs along the 8.5 ft back crossbar, dropping straight 1/4" laterals down the left arm (7 ft), center bridge (2.5 ft), and right arm (7 ft).',
+        },
+        {
+          label: '0.1" Thin-Wall Hydrozone Precision',
+          detail:
+            'Every emitter stays strictly inside the 41.8 sq ft metal soil cavity so zero water puddles onto your gravel or mulched center walkway.',
+        },
+      ],
+    },
+    pitfalls: {
+      heading: 'Common U-Shaped Metal Bed Irrigation Mistakes',
+      items: [
+        {
+          title: 'Spanning 1/4" tubing across the open walkway mouth',
+          fix: 'Always feed from the solid back crossbar so you never step on or trip over micro-tubing entering the path.',
+        },
+        {
+          title: 'Using an unclipped grid in the center bridge',
+          fix: 'Shorter 2.5 ft bridge laterals still need end-plugs and stakes to stay clear of the interior metal corners.',
+        },
+        {
+          title: 'Forgetting individual arm shutoffs for mixed crops',
+          fix: 'Add $1 inline 1/4" goof valves on one wing if you grow drought-tolerant Mediterranean herbs on one side and thirsty tomatoes on the other.',
+        },
+      ],
+    },
+    cropOrBuildGuide: {
+      heading: 'Vego 7\' × 8.5\' U-Shaped Wing Layout',
+      summary:
+        'Divide the three wings by sun exposure and reachability for effortless harvesting.',
+      col1Label: 'Bed Wing',
+      col2Label: 'Width & Reach',
+      col3Label: 'Suggested Planting',
+      rows: [
+        {
+          zone: 'Back Crossbar Bridge',
+          spec: '8.5\' × 2.5\' (12" emitter grid)',
+          note: 'Tall trellised tomatoes, pole beans, or vining squash along back edge',
+        },
+        {
+          zone: 'Left & Right Side Wings',
+          spec: '2.5\' × 4.5\' extensions',
+          note: 'Bush peppers, kale, strawberries, and root crops within easy 15" reach',
+        },
+        {
+          zone: 'Center Walkway Bay',
+          spec: '3.5\' × 4.5\' open path',
+          note: 'Mulch, pavers, or decomposed granite—zero drip overspray',
+        },
+      ],
+    },
+    faqs: [
+      {
+        question: 'How many emitters and GPH does a 7×8.5 Vego U-shaped bed use?',
+        answer:
+          'At 12" loam spacing with 0.5 GPH emitters, the three wings run ~40 emitters (~20 GPH total), well under a single faucet zone capacity.',
+      },
+      {
+        question: 'How wide is the center walkway on a 7×8.5 bed with 2.5 ft arms?',
+        answer:
+          'Subtracting two 2.5 ft arms from the 8.5 ft width leaves a comfortable 3.5-foot (42-inch) center walkway.',
+      },
+      {
+        question: 'How much soil does a 17" Vego U-shaped bed hold?',
+        answer:
+          'With ~41.8 sq ft of interior soil area and 15.5" active depth, it holds roughly 54–59 cu ft (~2.0–2.2 cubic yards) with settling—use our Soil Mix link below for exact bag counts.',
+      },
+      {
+        question: 'Can I use this blueprint for larger 7×11.5 Vego U-shaped kits?',
+        answer:
+          'Yes—open the Full Drip Grid Planner and drag the Length slider to 11.5 ft to recalculate lateral counts and BOM automatically.',
+      },
+    ],
+    relatedSlugs: [
+      'u-shaped-drip-irrigation',
+      'vego-17-inch-drip-irrigation-layout',
+      'vego-17-inch-9-in-1-soil-calculator',
+      'vego-32-inch-extra-tall-soil-hugelkultur',
+    ],
+  },
+  {
+    slug: 'birdies-29-inch-tall-soil-hugelkultur',
+    href: '/plans/birdies-29-inch-tall-soil-hugelkultur/',
+    toolType: 'soil-mix',
+    bedConstruction: 'metal-modular',
+    brandDisclaimer: METAL_BRAND_DISCLAIMER,
+    sizeLabel: 'Birdies 29" Tall',
+    categoryLabel: "Soil & Mel's Mix",
+    parentToolHref: '/soil-mix/',
+    parentToolLabel: 'Open Full Soil Mix Calculator',
+    title: 'Birdies 29" Tall 8-in-1 Soil & Hugelkultur | RaisedBedGrid',
+    description:
+      'Calculate exact soil cubic feet and Hugelkultur base savings for Birdies 29" tall 8-in-1 metal raised beds (3×6 ft), with retail bag & wet weight math.',
+    h1: 'Birdies 29" Tall 8-in-1 Soil & Hugelkultur Blueprint',
+    subtitle:
+      'Filling the lower 13 inches of a 29" Birdies 3\' × 6\' bed with logs and leaves saves ~18.5 cu ft of bagged soil while keeping 14.5" of fertile top mix.',
+    lastmod: '2026-12-14',
+    initialInput: {
+      lengthFt: 6,
+      widthFt: 3,
+      heightIn: 29,
+      bedCount: 1,
+      wallThicknessIn: 0.1,
+      topHeadspaceIn: 1.5,
+      bottomFillerIn: 13,
+      recipe: 'mels-mix',
+      bagSizeCuFt: 1.5,
+      includeSettlingBuffer: true,
+      cornerStyle: 'rounded',
+    },
+    engineeringNotes: {
+      heading: 'Why Birdies Recommends Hugelkultur for 29" Tall Beds',
+      intro:
+        'At 29 inches tall, Birdies Large 8-in-1 beds eliminate bending—but filling all 29 inches with commercial potting mix is expensive and unnecessary.',
+      bullets: [
+        {
+          label: '13" Bottom Organic Base Saves ~18.5 cu ft',
+          detail:
+            'Logs, sticks, and dry leaves in the bottom 13 inches cut retail soil purchases nearly in half (~22.7 cu ft / ~16 bags @ 1.5 cu ft with settling).',
+        },
+        {
+          label: '14.5" Active Top Soil Zone',
+          detail:
+            'After 1.5" top headspace and 13" Hugelkultur filler, 14.5" of active soil handles deep tomatoes, brassicas, and overwintered garlic.',
+        },
+        {
+          label: '0.1" Steel Wall + Rounded Corners',
+          detail:
+            'Thin Aluzinc steel walls and curved corners subtract ~0.86 sq ft from the 3×6 footprint, giving an accurate fill volume without overbuying.',
+        },
+      ],
+    },
+    pitfalls: {
+      heading: 'Common Birdies 29" Filling Mistakes',
+      items: [
+        {
+          title: 'Underestimating settling over loosely stacked branches',
+          fix: 'Thoroughly stomp down twigs and hose-soak leaf layers before pouring your top 14.5" of compost and soil.',
+        },
+        {
+          title: 'Using straight garden soil from a big-box bag',
+          fix: 'In-ground "garden soil" compacts inside tall containers; choose lightweight potting mix or a 1/3 compost, coir, vermiculite Mel\'s Mix.',
+        },
+        {
+          title: 'Skipping the 15"–17" top drip headspace',
+          fix: 'Leave 1.5" below the safety edging for cedar mulch so drip irrigation saturates evenly without spilling.',
+        },
+      ],
+    },
+    cropOrBuildGuide: {
+      heading: 'Birdies 29" Tall 8-in-1 Common Layouts (With 13" Filler)',
+      summary:
+        'Compare soil needed across popular 8-in-1 panel assemblies when using a 13" Hugelkultur base.',
+      col1Label: 'Birdies Layout',
+      col2Label: 'Dimensions',
+      col3Label: 'Top Soil Needed (+10% Settling)',
+      rows: [
+        {
+          zone: 'Large Rectangle (Default)',
+          spec: '3.0\' × 6.0\' × 29"',
+          note: '~22.7 cu ft (~16 bags @ 1.5 cu ft) + 18.5 cu ft filler',
+        },
+        {
+          zone: 'Narrow Long Bed',
+          spec: '2.0\' × 7.0\' × 29"',
+          note: '~17.4 cu ft (~12 bags @ 1.5 cu ft) + 14.2 cu ft filler',
+        },
+        {
+          zone: 'Compact 4×3 Rectangle',
+          spec: '3.0\' × 4.0\' × 29"',
+          note: '~14.7 cu ft (~10 bags @ 1.5 cu ft) + 12.0 cu ft filler',
+        },
+        {
+          zone: 'Medium Square',
+          spec: '3.0\' × 3.0\' × 29"',
+          note: '~10.7 cu ft (~8 bags @ 1.5 cu ft) + 8.7 cu ft filler',
+        },
+      ],
+    },
+    faqs: [
+      {
+        question: 'How much soil do I need for a Birdies 29" 3×6 raised bed?',
+        answer:
+          'Using the recommended 13" Hugelkultur log/leaf base and 1.5" headspace, you need ~22.7 cu ft of soil (~16 bags of 1.5 cu ft mix). Filling all 29" with soil takes ~43 cu ft.',
+      },
+      {
+        question: 'What can I put in the bottom half of a Birdies 29" tall bed?',
+        answer:
+          'Untreated hardwood logs, pruned fruit tree branches, pine cones, shredded leaves, and cardboard—all free yard biomass that decomposes slowly.',
+      },
+      {
+        question: 'Are Birdies 29" beds safe on concrete patios?',
+        answer:
+          'Yes, on slab-on-grade patios, though water stains can seep under the open bottom. Place cardboard and coarse gravel or a landscaping fabric liner underneath if desired.',
+      },
+      {
+        question: 'How does Birdies 29" compare to Vego 32" in soil volume?',
+        answer:
+          'A Birdies 3×6 (18 sq ft nominal) holds about 20% less soil than a Vego 3.5×6.5 (22.75 sq ft nominal), making Birdies slightly cheaper per bed to fill.',
+      },
+    ],
+    relatedSlugs: [
+      'birdies-15-inch-drip-irrigation-layout',
+      'vego-32-inch-extra-tall-soil-hugelkultur',
+      'vego-17-inch-9-in-1-soil-calculator',
+      '3x6-drip-irrigation',
+    ],
+  },
+  {
+    slug: 'birdies-15-inch-drip-irrigation-layout',
+    href: '/plans/birdies-15-inch-drip-irrigation-layout/',
+    toolType: 'drip-grid',
+    bedConstruction: 'metal-modular',
+    brandDisclaimer: METAL_BRAND_DISCLAIMER,
+    sizeLabel: 'Birdies 15" Drip',
+    categoryLabel: 'Drip Irrigation',
+    parentToolHref: '/',
+    parentToolLabel: 'Open Full Drip Grid Planner',
+    title: 'Birdies 15" Metal Raised Bed Drip Blueprint | RaisedBedGrid',
+    description:
+      'Free drip irrigation layout for Birdies 15" modular metal raised beds (3×6 ft): 3 lateral rows, 18 emitters, 100% loam coverage, and printable hardware BOM.',
+    h1: 'Birdies 15" Metal Raised Bed Drip Irrigation Blueprint',
+    subtitle:
+      'Three 1/4" emitter lines spaced 12 inches apart across a 35.8" × 71.8" interior steel cavity deliver 9.0 GPH and 100% wetting overlap.',
+    lastmod: '2026-12-14',
+    initialInput: {
+      bedShape: 'rectangle',
+      lengthFt: 6,
+      widthFt: 3,
+      heightIn: 15,
+      wallThicknessIn: 0.1,
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    },
+    engineeringNotes: {
+      heading: 'Why 3×6 Birdies Beds Hit 100% Coverage on 3 Rows',
+      intro:
+        'A 3\' × 6\' Birdies 8-in-1 bed has a clean 35.8" interior width—meaning three 1/4" rows at 12" spacing align symmetrically with zero wasted overlap.',
+      bullets: [
+        {
+          label: 'Symmetrical 3-Row × 6-Emitter Grid',
+          detail:
+            'Rows sit at 5.9", 17.9", and 29.9" across the 35.8" width, placing every outer emitter within 6 inches of the corrugated steel wall for full 18" loam overlap.',
+        },
+        {
+          label: 'Ultra-Low 9.0 GPH Draw Per Bed',
+          detail:
+            'At 0.5 GPH per emitter, an entire Birdies 3×6 bed uses just 9.0 GPH—allowing up to 15+ beds on a single residential hose-bib timer.',
+        },
+        {
+          label: 'Clip-Free Over-Rim Plumbing',
+          detail:
+            'Use two 1/2" compression elbows to bring the poly header neatly over the Birdies safety edging strip without drilling metal.',
+        },
+      ],
+    },
+    pitfalls: {
+      heading: 'Common Birdies 15" Irrigation Mistakes',
+      items: [
+        {
+          title: 'Using only 2 drip lines in a 3-foot wide bed',
+          fix: 'Two rows leave a dry strip along the center spine in sandy or loamy mixes. Run 3 rows for uniform germination.',
+        },
+        {
+          title: 'Running high-flow 1.0 GPH emitters in shallow 15" soil',
+          fix: 'Use 0.5 GPH pressure-compensating emitters so water spreads sideways instead of flushing nutrients straight out the bottom.',
+        },
+        {
+          title: 'Omitting a 25 PSI regulator at the faucet',
+          fix: 'Household spigots run at 50–80 PSI and will blow 1/4" barbed tees off your manifold without a $9 regulator.',
+        },
+      ],
+    },
+    cropOrBuildGuide: {
+      heading: 'Birdies 3×6 (15" Low) Crop & Drip Alignment',
+      summary:
+        'Three 12-inch lateral rows map cleanly onto a 3×6 Square Foot Gardening grid (18 squares total).',
+      col1Label: 'Row Position',
+      col2Label: 'Specs',
+      col3Label: 'Ideal Crops',
+      rows: [
+        {
+          zone: 'North Edge Row (Row 1)',
+          spec: '6 emitters @ 12" (3.0 GPH)',
+          note: 'Treliised pole beans, peas, or determinate patio tomatoes',
+        },
+        {
+          zone: 'Center Spine (Row 2)',
+          spec: '6 emitters @ 12" (3.0 GPH)',
+          note: 'Bell peppers, kale, Swiss chard, or companion marigolds',
+        },
+        {
+          zone: 'South Front Row (Row 3)',
+          spec: '6 emitters @ 12" (3.0 GPH)',
+          note: 'Bush basil, butterhead lettuce, radishes, and carrots',
+        },
+      ],
+    },
+    faqs: [
+      {
+        question: 'How many drip lines fit in a 3×6 Birdies raised bed?',
+        answer:
+          'Three 1/4" lateral lines spaced 12 inches apart fit a 3×6 Birdies bed cleanly, using 18 emitters total and achieving 100% loam wetting coverage.',
+      },
+      {
+        question: 'What is the total GPH for a Birdies 3×6 drip layout?',
+        answer:
+          'With 18 emitters at 0.5 GPH each, total flow is 9.0 GPH (0.15 GPM)—meaning you can run a dozen Birdies beds simultaneously on one timer.',
+      },
+      {
+        question: 'Should I switch to 6" emitter spacing if I plant carrots or sandy mix?',
+        answer:
+          'Yes—if your soil mix is very sandy or you direct-seed dense root crops, toggle Emitter Spacing to 6" above to double emitter density.',
+      },
+      {
+        question: 'Does this same layout work for Birdies 29" tall 3×6 beds?',
+        answer:
+          'Yes! Footprint and emitter coverage are identical—just allow an extra 14 inches of 1/2" poly riser tubing to climb up the taller 29" sidewall.',
+      },
+    ],
+    relatedSlugs: [
+      'birdies-29-inch-tall-soil-hugelkultur',
+      '3x6-drip-irrigation',
+      'vego-17-inch-drip-irrigation-layout',
+      'vego-17-inch-9-in-1-soil-calculator',
+    ],
   },
 ];
 

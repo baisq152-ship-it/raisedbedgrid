@@ -115,4 +115,57 @@ describe('calculateSoilMix', () => {
     expect(metric).toContain('L');
     expect(metric).toContain('kg');
   });
+
+  it('models thin-wall rounded-corner modular metal beds (Vego 17", Vego 32", Birdies 29")', () => {
+    const vego17 = calculateSoilMix({
+      lengthFt: 6.5,
+      widthFt: 3.5,
+      heightIn: 17,
+      bedCount: 1,
+      wallThicknessIn: 0.1,
+      topHeadspaceIn: 1.5,
+      bottomFillerIn: 0,
+      recipe: 'mels-mix',
+      bagSizeCuFt: 1.5,
+      includeSettlingBuffer: true,
+      cornerStyle: 'rounded',
+    });
+    expect(vego17.input.wallThicknessIn).toBe(0.1);
+    expect(vego17.cornerCutoutCuFt).toBeGreaterThan(0);
+    expect(vego17.totalWithSettlingCuFt).toBeGreaterThanOrEqual(29);
+    expect(vego17.totalWithSettlingCuFt).toBeLessThanOrEqual(33);
+    expect(formatSoilMixText(vego17, 'us')).toContain('(Metal Oval)');
+
+    const vego32 = calculateSoilMix({
+      lengthFt: 6.5,
+      widthFt: 3.5,
+      heightIn: 32,
+      bedCount: 1,
+      wallThicknessIn: 0.1,
+      topHeadspaceIn: 1.5,
+      bottomFillerIn: 14,
+      recipe: 'mels-mix',
+      bagSizeCuFt: 1.5,
+      includeSettlingBuffer: true,
+      cornerStyle: 'rounded',
+    });
+    expect(vego32.fillerVolumeCuFt).toBeGreaterThan(23);
+    expect(vego32.usableSoilDepthIn).toBe(16.5);
+
+    const birdies29 = calculateSoilMix({
+      lengthFt: 6,
+      widthFt: 3,
+      heightIn: 29,
+      bedCount: 1,
+      wallThicknessIn: 0.1,
+      topHeadspaceIn: 1.5,
+      bottomFillerIn: 13,
+      recipe: 'mels-mix',
+      bagSizeCuFt: 1.5,
+      includeSettlingBuffer: true,
+      cornerStyle: 'rounded',
+    });
+    expect(birdies29.usableSoilDepthIn).toBe(14.5);
+    expect(birdies29.fillerVolumeCuFt).toBeGreaterThan(16);
+  });
 });

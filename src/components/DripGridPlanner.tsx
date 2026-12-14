@@ -143,13 +143,22 @@ export default function DripGridPlanner({
         lengthFt: input.lengthFt,
         widthFt: input.widthFt,
         heightIn: input.heightIn,
+        wallThicknessIn: result.wallThicknessIn,
+        cornerStyle: result.wallThicknessIn <= 0.25 ? 'rounded' : 'square',
         interiorAreaSqFt: result.interiorAreaSqFt,
         soilType: input.soilType,
         emitterSpacingIn: input.emitterSpacingIn,
         emitterFlowGph: input.emitterFlowGph,
         lateralRunLengthFt: result.lateralRunLengthFt,
       }),
-    [unit, result.bedShape, result.interiorAreaSqFt, result.lateralRunLengthFt, input]
+    [
+      unit,
+      result.bedShape,
+      result.wallThicknessIn,
+      result.interiorAreaSqFt,
+      result.lateralRunLengthFt,
+      input,
+    ]
   );
 
   const runCheckHref =
@@ -294,6 +303,78 @@ export default function DripGridPlanner({
               </div>
             </div>
 
+            {/* Quick Kit Presets (Wood & Popular Modular Metal Kits) */}
+            <div className="mb-4">
+              <div className="text-[12px] font-medium text-[#5A645E] mb-1.5">Quick Kit Presets:</div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    {
+                      label: '4×8 Wood',
+                      patch: {
+                        bedShape: 'rectangle' as const,
+                        lengthFt: 8,
+                        widthFt: 4,
+                        heightIn: 12,
+                        wallThicknessIn: 1.5,
+                      },
+                    },
+                    {
+                      label: 'Vego 17" (3.5×6.5)',
+                      patch: {
+                        bedShape: 'rectangle' as const,
+                        lengthFt: 6.5,
+                        widthFt: 3.5,
+                        heightIn: 17,
+                        wallThicknessIn: 0.1,
+                      },
+                    },
+                    {
+                      label: 'Vego U (7×8.5)',
+                      patch: {
+                        bedShape: 'u-shape' as const,
+                        lengthFt: 8.5,
+                        widthFt: 7,
+                        armWidthFt: 2.5,
+                        heightIn: 17,
+                        wallThicknessIn: 0.1,
+                      },
+                    },
+                    {
+                      label: 'Birdies 15" (3×6)',
+                      patch: {
+                        bedShape: 'rectangle' as const,
+                        lengthFt: 6,
+                        widthFt: 3,
+                        heightIn: 15,
+                        wallThicknessIn: 0.1,
+                      },
+                    },
+                  ] as const
+                ).map((preset) => {
+                  const active =
+                    activeShape === preset.patch.bedShape &&
+                    input.lengthFt === preset.patch.lengthFt &&
+                    input.widthFt === preset.patch.widthFt &&
+                    input.heightIn === preset.patch.heightIn;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => setInput((prev) => ({ ...prev, ...preset.patch }))}
+                      className={`rounded-[7px] border px-2 py-1.5 text-[11.5px] font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'border-[#1E3A2F] bg-[#1E3A2F] text-white'
+                          : 'border-[#DDD7CC] bg-white text-[#1C2520] hover:border-[#1E3A2F]'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="space-y-4">
               {/* Length Slider */}
               <div>
@@ -310,7 +391,7 @@ export default function DripGridPlanner({
                   type="range"
                   min={minLen}
                   max={24}
-                  step={1}
+                  step={0.5}
                   value={input.lengthFt}
                   style={sliderStyle(input.lengthFt, minLen, 24)}
                   onChange={(e) =>
@@ -395,7 +476,7 @@ export default function DripGridPlanner({
                   type="range"
                   min={6}
                   max={36}
-                  step={2}
+                  step={1}
                   value={input.heightIn}
                   style={sliderStyle(input.heightIn, 6, 36)}
                   onChange={(e) =>
@@ -900,6 +981,8 @@ export default function DripGridPlanner({
           lengthFt: input.lengthFt,
           widthFt: input.widthFt,
           heightIn: input.heightIn,
+          wallThicknessIn: result.wallThicknessIn,
+          cornerStyle: result.wallThicknessIn <= 0.25 ? 'rounded' : 'square',
           interiorAreaSqFt: result.interiorAreaSqFt,
           soilType: input.soilType,
           emitterSpacingIn: input.emitterSpacingIn,

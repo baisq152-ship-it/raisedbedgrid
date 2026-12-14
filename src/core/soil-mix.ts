@@ -3,6 +3,7 @@ import type { UnitSystem } from '../lib/unit-store';
 import { formatDimensionFeetInches, formatInches, formatVolumeSoil, formatWeightLbs } from './units';
 
 export type SoilRecipeId = 'mels-mix' | 'topsoil-compost' | 'container-light';
+export type BedCornerStyle = 'square' | 'rounded';
 
 export interface SoilMixInput {
   lengthFt: number;
@@ -15,6 +16,7 @@ export interface SoilMixInput {
   recipe: SoilRecipeId;
   bagSizeCuFt: 1.0 | 1.5 | 2.0;
   includeSettlingBuffer: boolean;
+  cornerStyle?: BedCornerStyle;
 }
 
 export interface SoilIngredientBreakdown {
@@ -32,6 +34,7 @@ export interface SoilMixResult {
   interiorLengthIn: number;
   interiorWidthIn: number;
   usableSoilDepthIn: number;
+  cornerCutoutCuFt: number;
   fillerVolumeCuFt: number;
   rawVolumePerBedCuFt: number;
   totalNetVolumeCuFt: number;
@@ -90,7 +93,7 @@ export function calculateSoilMix(rawInput: SoilMixInput): SoilMixResult {
     widthFt: clamp(rawInput.widthFt, 1.5, 8),
     heightIn: clamp(rawInput.heightIn, 6, 36),
     bedCount: Math.round(clamp(rawInput.bedCount, 1, 12)),
-    wallThicknessIn: clamp(rawInput.wallThicknessIn, 0.5, 3.5),
+    wallThicknessIn: clamp(rawInput.wallThicknessIn, 0.1, 3.5),
     topHeadspaceIn: clamp(rawInput.topHeadspaceIn, 0, 4),
     bottomFillerIn: clamp(rawInput.bottomFillerIn, 0, 16),
     recipe: rawInput.recipe in SOIL_RECIPES ? rawInput.recipe : 'mels-mix',
@@ -99,6 +102,7 @@ export function calculateSoilMix(rawInput: SoilMixInput): SoilMixResult {
       | 1.5
       | 2.0,
     includeSettlingBuffer: Boolean(rawInput.includeSettlingBuffer),
+    cornerStyle: rawInput.cornerStyle === 'rounded' ? 'rounded' : 'square',
   };
 
   const interiorLengthIn = Math.max(
@@ -115,7 +119,16 @@ export function calculateSoilMix(rawInput: SoilMixInput): SoilMixResult {
     Number((input.heightIn - input.topHeadspaceIn - input.bottomFillerIn).toFixed(2))
   );
 
-  const areaSqIn = interiorLengthIn * interiorWidthIn;
+  const cornerRadiusIn =
+    input.cornerStyle === 'rounded'
+      ? Math.min(12, interiorLengthIn / 2, interiorWidthIn / 2)
+      : 0;
+  const cornerCutoutSqIn =
+    cornerRadiusIn > 0 ? (4 - Math.PI) * cornerRadiusIn * cornerRadiusIn : 0;
+  const areaSqIn = Math.max(36, interiorLengthIn * interiorWidthIn - cornerCutoutSqIn);
+  const cornerCutoutCuFt = Number(
+    (((cornerCutoutSqIn * usableSoilDepthIn) / 1728) * input.bedCount).toFixed(2)
+  );
   const fillerVolumeCuFt = Number(
     (((areaSqIn * input.bottomFillerIn) / 1728) * input.bedCount).toFixed(2)
   );
@@ -152,6 +165,7 @@ export function calculateSoilMix(rawInput: SoilMixInput): SoilMixResult {
     interiorLengthIn,
     interiorWidthIn,
     usableSoilDepthIn,
+    cornerCutoutCuFt,
     fillerVolumeCuFt,
     rawVolumePerBedCuFt,
     totalNetVolumeCuFt,
@@ -167,9 +181,10 @@ export function calculateSoilMix(rawInput: SoilMixInput): SoilMixResult {
 
 export function formatSoilMixText(result: SoilMixResult, unit: UnitSystem): string {
   const { input } = result;
+  const styleTag = input.cornerStyle === 'rounded' ? ' (Metal Oval)' : '';
   return [
     `RaisedBedGrid — Raised Bed Soil Mix & Bag Calculator`,
-    `Bed: ${input.bedCount}× (${formatDimensionFeetInches(input.widthFt, unit)} × ${formatDimensionFeetInches(input.lengthFt, unit)} × ${formatInches(input.heightIn, unit)})`,
+    `Bed: ${input.bedCount}× (${formatDimensionFeetInches(input.widthFt, unit)} × ${formatDimensionFeetInches(input.lengthFt, unit)} × ${formatInches(input.heightIn, unit)})${styleTag}`,
     `Recipe: ${SOIL_RECIPES[input.recipe].label}`,
     `Total Soil Needed: ${formatVolumeSoil(result.totalWithSettlingCuFt, unit)} (${result.totalCubicYards} cu yd) • ${result.retailBagCount} bags @ ${input.bagSizeCuFt} cu ft`,
     `Est. Saturated Weight: ${formatWeightLbs(result.estimatedWetWeightLbs, unit)}`,

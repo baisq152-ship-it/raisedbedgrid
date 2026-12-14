@@ -71,6 +71,8 @@ export interface CrossToolContext {
   lengthFt?: number;
   widthFt?: number;
   heightIn?: number;
+  wallThicknessIn?: number;
+  cornerStyle?: 'square' | 'rounded';
   bedShape?: BedShape;
   interiorAreaSqFt?: number;
   soilType?: SoilType;
@@ -238,6 +240,9 @@ export function parseDripGridParams(
   const h = parseFiniteInRange(params, 'h', 6, 36);
   if (h !== undefined) patch.heightIn = h;
 
+  const wall = parseFiniteInRange(params, 'wall', 0.1, 3.5);
+  if (wall !== undefined) patch.wallThicknessIn = Number(wall.toFixed(2));
+
   const soil = parseSoil(params.get('soil'));
   if (soil) patch.soilType = soil;
 
@@ -273,6 +278,9 @@ export function serializeDripGridParams(
   params.set('l', String(input.lengthFt));
   params.set('w', String(input.widthFt));
   params.set('h', String(input.heightIn));
+  if (input.wallThicknessIn !== undefined && Math.abs(input.wallThicknessIn - 1.5) > 0.01) {
+    params.set('wall', String(input.wallThicknessIn));
+  }
   params.set('soil', input.soilType);
   params.set('spacing', String(input.emitterSpacingIn));
   params.set('flow', String(input.emitterFlowGph));
@@ -615,7 +623,7 @@ export function parseSoilMixParams(
   const patch: Partial<SoilMixInput> = {};
 
   const l = parseFiniteInRange(params, 'l', 2, 24);
-  if (l !== undefined) patch.lengthFt = Math.round(l);
+  if (l !== undefined) patch.lengthFt = Number((Math.round(l * 2) / 2).toFixed(1));
 
   const w = parseFiniteInRange(params, 'w', 1.5, 8);
   if (w !== undefined) patch.widthFt = Number((Math.round(w * 2) / 2).toFixed(1));
@@ -626,8 +634,13 @@ export function parseSoilMixParams(
   const count = parseFiniteInRange(params, 'count', 1, 12);
   if (count !== undefined) patch.bedCount = Math.round(count);
 
-  const wall = parseFiniteInRange(params, 'wall', 0.5, 3.5);
+  const wall = parseFiniteInRange(params, 'wall', 0.1, 3.5);
   if (wall !== undefined) patch.wallThicknessIn = wall;
+
+  const corner = params.get('corner');
+  if (corner === 'rounded' || corner === 'square') {
+    patch.cornerStyle = corner;
+  }
 
   const head = parseFiniteInRange(params, 'head', 0, 4);
   if (head !== undefined) patch.topHeadspaceIn = head;
@@ -674,6 +687,9 @@ export function serializeSoilMixParams(
   params.set('recipe', input.recipe);
   params.set('bag', String(input.bagSizeCuFt));
   params.set('settle', input.includeSettlingBuffer ? '1' : '0');
+  if (input.cornerStyle === 'rounded') {
+    params.set('corner', 'rounded');
+  }
   return appendUnit(params, unit);
 }
 
@@ -709,13 +725,15 @@ export function buildCrossToolLinks(ctx: CrossToolContext): CrossToolLinkItem[] 
   const flow = ctx.emitterFlowGph ?? 0.5;
   const runFt = ctx.lateralRunLengthFt ?? Math.min(60, Math.max(4, Math.round(baseL)));
 
+  const isMetal = ctx.wallThicknessIn !== undefined && ctx.wallThicknessIn <= 0.25;
   const items: CrossToolLinkItem[] = [];
 
   if (ctx.currentTool !== 'drip-grid') {
     const p = new URLSearchParams();
-    p.set('l', String(Math.min(24, Math.max(2, Math.round(baseL)))));
+    p.set('l', String(Math.min(24, Math.max(2, Number((Math.round(baseL * 2) / 2).toFixed(1))))));
     p.set('w', String(Math.min(8, Math.max(1.5, Number((Math.round(baseW * 2) / 2).toFixed(1))))));
     p.set('h', String(Math.min(36, Math.max(6, Math.round(baseH)))));
+    if (isMetal) p.set('wall', '0.1');
     p.set('soil', soil);
     p.set('spacing', String(spacing));
     if (flow === 0.5 || flow === 1.0) p.set('flow', String(flow));
@@ -769,13 +787,14 @@ export function buildCrossToolLinks(ctx: CrossToolContext): CrossToolLinkItem[] 
       ? computeEquivalentRectForArea(ctx.interiorAreaSqFt!, {
           minLengthFt: 2,
           maxLengthFt: 24,
-          lengthStep: 1,
+          lengthStep: 0.5,
           minWidthFt: 1.5,
           maxWidthFt: 8,
           widthStep: 0.5,
+          wallThicknessIn: isMetal ? 0.1 : 1.5,
         })
       : {
-          lengthFt: Math.min(24, Math.max(2, Math.round(baseL))),
+          lengthFt: Math.min(24, Math.max(2, Number((Math.round(baseL * 2) / 2).toFixed(1)))),
           widthFt: Math.min(8, Math.max(1.5, Number((Math.round(baseW * 2) / 2).toFixed(1)))),
           actualInteriorAreaSqFt: 0,
         };
@@ -783,6 +802,10 @@ export function buildCrossToolLinks(ctx: CrossToolContext): CrossToolLinkItem[] 
     p.set('l', String(rect.lengthFt));
     p.set('w', String(rect.widthFt));
     p.set('h', String(Math.min(36, Math.max(6, Math.round(baseH)))));
+    if (isMetal) {
+      p.set('wall', '0.1');
+      p.set('corner', ctx.cornerStyle ?? 'rounded');
+    }
     if (isNonRect) {
       p.set('from', ctx.bedShape!);
       p.set('origArea', String(Number(ctx.interiorAreaSqFt!.toFixed(2))));

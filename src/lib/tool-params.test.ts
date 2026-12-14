@@ -249,4 +249,40 @@ describe('L/U-shape equivalent rectangle solver & cross-tool handoff', () => {
 
     expect(inferLumberHeightSpec(16)).toEqual({ boardProfile: '2x6', tiers: 3 });
   });
+
+  it('round-trips 6.5ft thin-wall 0.1" rounded metal beds and propagates across links', () => {
+    const metalSoil = {
+      lengthFt: 6.5,
+      widthFt: 3.5,
+      heightIn: 17,
+      bedCount: 1,
+      wallThicknessIn: 0.1,
+      topHeadspaceIn: 1.5,
+      bottomFillerIn: 0,
+      recipe: 'mels-mix' as const,
+      bagSizeCuFt: 1.5 as const,
+      includeSettlingBuffer: true,
+      cornerStyle: 'rounded' as const,
+    };
+    const parsed = parseSoilMixParams(serializeSoilMixParams(metalSoil, 'us'));
+    expect(parsed.patch).toEqual(metalSoil);
+
+    const links = buildCrossToolLinks({
+      currentTool: 'drip-grid',
+      unit: 'us',
+      bedShape: 'rectangle',
+      lengthFt: 6.5,
+      widthFt: 3.5,
+      heightIn: 17,
+      wallThicknessIn: 0.1,
+      cornerStyle: 'rounded',
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    });
+    const soilLink = links.find((l) => l.id === 'soil-mix');
+    expect(soilLink?.href).toContain('l=6.5');
+    expect(soilLink?.href).toContain('wall=0.1');
+    expect(soilLink?.href).toContain('corner=rounded');
+  });
 });
