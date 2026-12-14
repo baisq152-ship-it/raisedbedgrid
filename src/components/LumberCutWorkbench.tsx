@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Printer, Copy, Check } from 'lucide-react';
 import {
   calculateLumberCut,
@@ -11,6 +11,8 @@ import {
 import { formatDimensionFeetInches, formatInches, formatLength } from '../core/units';
 import { useUnitSystem } from '../lib/unit-store';
 import LumberCutSvg from './LumberCutSvg';
+import DownloadPngButton from './DownloadPngButton';
+import { buildBlueprintFilename } from '../lib/export-blueprint-png';
 
 const DEFAULT_INPUT: LumberCutInput = {
   lengthFt: 8,
@@ -40,6 +42,7 @@ export default function LumberCutWorkbench({
   const [unit] = useUnitSystem();
   const [input, setInput] = useState<LumberCutInput>(() => ({ ...DEFAULT_INPUT, ...initialInput }));
   const [copied, setCopied] = useState(false);
+  const svgStageRef = useRef<HTMLDivElement>(null);
   const HeadingTag = headingTag;
 
   const result = useMemo(() => calculateLumberCut(input), [input]);
@@ -314,7 +317,7 @@ export default function LumberCutWorkbench({
               </p>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -323,6 +326,17 @@ export default function LumberCutWorkbench({
                 <Printer className="w-4 h-4" />
                 <span>Print Cut Sheet</span>
               </button>
+              <DownloadPngButton
+                containerRef={svgStageRef}
+                title={`Raised Bed Lumber Cut List (${input.widthFt}' × ${input.lengthFt}')`}
+                subtitle={`${input.tiers}× ${input.boardProfile.toUpperCase()} • ${
+                  result.stockBoards.length
+                } Boards @ ${input.stockLengthFt}' • ${result.materialEfficiencyPct}% Yield`}
+                filename={buildBlueprintFilename(
+                  'lumber-cut',
+                  `${input.widthFt}x${input.lengthFt}-${input.boardProfile}`
+                )}
+              />
               <button
                 type="button"
                 onClick={handleCopy}
@@ -343,7 +357,7 @@ export default function LumberCutWorkbench({
             </div>
           </div>
 
-          <div className="print-svg-stage bg-white p-2 sm:p-3">
+          <div ref={svgStageRef} className="print-svg-stage bg-white p-2 sm:p-3">
             <LumberCutSvg result={result} unit={unit} />
           </div>
         </div>

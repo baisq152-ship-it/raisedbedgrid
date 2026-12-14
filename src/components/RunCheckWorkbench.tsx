@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Printer, Copy, Check, AlertTriangle, CheckCircle2, ArrowRight } from 'lucide-react';
 import {
   calculateRunCheck,
@@ -12,6 +12,8 @@ import {
 import { formatFlow, formatPressure, formatTubingLength } from '../core/units';
 import { useUnitSystem } from '../lib/unit-store';
 import RunCheckSvg from './RunCheckSvg';
+import DownloadPngButton from './DownloadPngButton';
+import { buildBlueprintFilename } from '../lib/export-blueprint-png';
 
 const DEFAULT_INPUT: RunCheckInput = {
   totalRunLengthFt: 24,
@@ -32,6 +34,7 @@ export default function RunCheckWorkbench() {
   const [unit] = useUnitSystem();
   const [input, setInput] = useState<RunCheckInput>(DEFAULT_INPUT);
   const [copied, setCopied] = useState(false);
+  const svgStageRef = useRef<HTMLDivElement>(null);
 
   const result = useMemo(() => calculateRunCheck(input), [input]);
 
@@ -343,7 +346,7 @@ export default function RunCheckWorkbench() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -352,6 +355,20 @@ export default function RunCheckWorkbench() {
                 <Printer className="w-4 h-4" />
                 <span>Print PDF Report</span>
               </button>
+              <DownloadPngButton
+                containerRef={svgStageRef}
+                title={`1/4" Drip Tubing Hydraulic Check (${formatTubingLength(input.totalRunLengthFt, unit)})`}
+                subtitle={`${
+                  input.feedTopology === 'center-feed' ? 'Center-Feed Split' : 'End-Feed Single'
+                } • ${result.branchEmitterCount} Emitters/Branch • ${formatFlow(
+                  result.branchFlowGph,
+                  unit
+                )}`}
+                filename={buildBlueprintFilename(
+                  'run-check',
+                  `${input.totalRunLengthFt}ft-${input.feedTopology}`
+                )}
+              />
               <button
                 type="button"
                 onClick={handleCopy}
@@ -372,7 +389,7 @@ export default function RunCheckWorkbench() {
             </div>
           </div>
 
-          <div className="print-svg-stage bg-white p-2 sm:p-3">
+          <div ref={svgStageRef} className="print-svg-stage bg-white p-2 sm:p-3">
             <RunCheckSvg result={result} unit={unit} />
           </div>
         </div>

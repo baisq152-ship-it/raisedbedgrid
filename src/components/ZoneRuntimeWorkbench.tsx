@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   Printer,
   Copy,
@@ -26,6 +26,8 @@ import {
 } from '../core/units';
 import { useUnitSystem } from '../lib/unit-store';
 import ZoneRuntimeSvg from './ZoneRuntimeSvg';
+import DownloadPngButton from './DownloadPngButton';
+import { buildBlueprintFilename } from '../lib/export-blueprint-png';
 
 const INITIAL_INPUT: ZoneRuntimeInput = {
   spigotGpm: 5.0,
@@ -61,6 +63,7 @@ function sliderStyle(value: number, min: number, max: number): CSSProperties {
 
 export default function ZoneRuntimeWorkbench() {
   const [unit] = useUnitSystem();
+  const svgStageRef = useRef<HTMLDivElement>(null);
   const [input, setInput] = useState<ZoneRuntimeInput>(INITIAL_INPUT);
   const [copied, setCopied] = useState(false);
 
@@ -412,7 +415,7 @@ export default function ZoneRuntimeWorkbench() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -421,6 +424,19 @@ export default function ZoneRuntimeWorkbench() {
                 <Printer className="w-4 h-4" />
                 <span>Print Timer Sheet</span>
               </button>
+              <DownloadPngButton
+                containerRef={svgStageRef}
+                title={`Zone GPH Flow & Drip Timer (${result.beds.length} ${
+                  result.beds.length === 1 ? 'Bed' : 'Beds'
+                })`}
+                subtitle={`${formatFlow(result.totalZoneFlowGph, unit)} • Timer ${
+                  result.zoneMinutesPerSession
+                } min × ${input.wateringDaysPerWeek} days/wk`}
+                filename={buildBlueprintFilename(
+                  'zone-gph',
+                  `${result.beds.length}beds-${Math.round(result.totalZoneFlowGph)}gph`
+                )}
+              />
               <button
                 type="button"
                 onClick={handleCopy}
@@ -441,7 +457,7 @@ export default function ZoneRuntimeWorkbench() {
             </div>
           </div>
 
-          <div className="print-svg-stage bg-white p-2 sm:p-3">
+          <div ref={svgStageRef} className="print-svg-stage bg-white p-2 sm:p-3">
             <ZoneRuntimeSvg result={result} unit={unit} />
           </div>
         </div>

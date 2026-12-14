@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Printer, Copy, Check, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import {
   buildSquareFootPreset,
@@ -12,6 +12,8 @@ import { SOIL_SPECS, type SoilType } from '../core/standards';
 import { formatDimensionFeetInches, formatFlow, formatInches } from '../core/units';
 import { useUnitSystem } from '../lib/unit-store';
 import SquareFootSvg from './SquareFootSvg';
+import DownloadPngButton from './DownloadPngButton';
+import { buildBlueprintFilename } from '../lib/export-blueprint-png';
 
 function sliderStyle(value: number, min: number, max: number): CSSProperties {
   const pct = ((value - min) / (max - min)) * 100;
@@ -29,6 +31,7 @@ export default function SquareFootWorkbench() {
   );
   const [activeBrush, setActiveBrush] = useState<CropId | 'erase'>('tomato');
   const [copied, setCopied] = useState(false);
+  const svgStageRef = useRef<HTMLDivElement>(null);
 
   const result = useMemo(
     () =>
@@ -289,7 +292,7 @@ export default function SquareFootWorkbench() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -298,6 +301,12 @@ export default function SquareFootWorkbench() {
                 <Printer className="w-4 h-4" />
                 <span>Print Planting Map</span>
               </button>
+              <DownloadPngButton
+                containerRef={svgStageRef}
+                title={`Square Foot & Drip Grid (${widthFt}' × ${lengthFt}')`}
+                subtitle={`${result.totalSquares} Squares • ${result.totalPlants} Plants • ${result.plantWettingPct}% Wetted`}
+                filename={buildBlueprintFilename('square-foot', `${widthFt}x${lengthFt}`)}
+              />
               <button
                 type="button"
                 onClick={handleCopy}
@@ -318,7 +327,7 @@ export default function SquareFootWorkbench() {
             </div>
           </div>
 
-          <div className="print-svg-stage bg-white p-2 sm:p-3">
+          <div ref={svgStageRef} className="print-svg-stage bg-white p-2 sm:p-3">
             <SquareFootSvg result={result} unit={unit} onSquareClick={handleSquareClick} />
           </div>
         </div>

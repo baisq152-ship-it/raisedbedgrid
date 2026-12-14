@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   Printer,
   Copy,
@@ -25,6 +25,8 @@ import {
 } from '../core/units';
 import { useUnitSystem } from '../lib/unit-store';
 import BlueprintSvg from './BlueprintSvg';
+import DownloadPngButton from './DownloadPngButton';
+import { buildBlueprintFilename } from '../lib/export-blueprint-png';
 
 const DEFAULT_INPUT: DripGridInput = {
   lengthFt: 8,
@@ -55,6 +57,7 @@ export default function DripGridPlanner({
   const [input, setInput] = useState<DripGridInput>(() => ({ ...DEFAULT_INPUT, ...initialInput }));
   const [copiedParts, setCopiedParts] = useState(false);
   const [ownedParts, setOwnedParts] = useState<Record<string, boolean>>({});
+  const svgStageRef = useRef<HTMLDivElement>(null);
   const HeadingTag = headingTag;
 
   // Hydrate initial state from URL search params on mount (hydration-safe)
@@ -426,7 +429,7 @@ export default function DripGridPlanner({
               </p>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handlePrint}
@@ -435,6 +438,18 @@ export default function DripGridPlanner({
                 <Printer className="w-4 h-4" />
                 <span>Print PDF Blueprint</span>
               </button>
+
+              <DownloadPngButton
+                containerRef={svgStageRef}
+                title={`Raised Bed Drip Irrigation Layout (${headerDims})`}
+                subtitle={`${spacingHeaderLabel} Grid • ${result.rowCount} ${
+                  result.rowCount === 1 ? 'Row' : 'Rows'
+                } • ${result.totalEmitters} Emitters • ${result.wettingCoveragePct}% Wetted`}
+                filename={buildBlueprintFilename(
+                  'drip-grid',
+                  `${input.widthFt}x${input.lengthFt}-${input.soilType}`
+                )}
+              />
 
               <button
                 type="button"
@@ -457,7 +472,7 @@ export default function DripGridPlanner({
           </div>
 
           {/* Responsive SVG Drafting Canvas */}
-          <div className="print-svg-stage bg-white p-2 sm:p-3">
+          <div ref={svgStageRef} className="print-svg-stage bg-white p-2 sm:p-3">
             <BlueprintSvg result={result} unit={unit} />
           </div>
         </div>

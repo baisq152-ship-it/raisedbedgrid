@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Printer, Copy, Check } from 'lucide-react';
 import {
   calculateSoilMix,
@@ -15,6 +15,8 @@ import {
 } from '../core/units';
 import { useUnitSystem } from '../lib/unit-store';
 import SoilMixSvg from './SoilMixSvg';
+import DownloadPngButton from './DownloadPngButton';
+import { buildBlueprintFilename } from '../lib/export-blueprint-png';
 
 const DEFAULT_INPUT: SoilMixInput = {
   lengthFt: 8,
@@ -46,6 +48,7 @@ export default function SoilMixWorkbench({
   const [unit] = useUnitSystem();
   const [input, setInput] = useState<SoilMixInput>(() => ({ ...DEFAULT_INPUT, ...initialInput }));
   const [copied, setCopied] = useState(false);
+  const svgStageRef = useRef<HTMLDivElement>(null);
   const HeadingTag = headingTag;
 
   const result = useMemo(() => calculateSoilMix(input), [input]);
@@ -339,7 +342,7 @@ export default function SoilMixWorkbench({
               </p>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -348,6 +351,17 @@ export default function SoilMixWorkbench({
                 <Printer className="w-4 h-4" />
                 <span>Print Soil Sheet</span>
               </button>
+              <DownloadPngButton
+                containerRef={svgStageRef}
+                title={`Raised Bed Soil Volume & Mix (${input.bedCount}× ${input.widthFt}' × ${input.lengthFt}')`}
+                subtitle={`${formatVolumeSoil(result.totalWithSettlingCuFt, unit)} (${
+                  result.totalCubicYards
+                } cu yd) • ${result.retailBagCount} Bags`}
+                filename={buildBlueprintFilename(
+                  'soil-mix',
+                  `${input.widthFt}x${input.lengthFt}x${input.heightIn}in`
+                )}
+              />
               <button
                 type="button"
                 onClick={handleCopy}
@@ -368,7 +382,7 @@ export default function SoilMixWorkbench({
             </div>
           </div>
 
-          <div className="print-svg-stage bg-white p-2 sm:p-3">
+          <div ref={svgStageRef} className="print-svg-stage bg-white p-2 sm:p-3">
             <SoilMixSvg result={result} unit={unit} />
           </div>
         </div>
