@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type SetStateAction,
+} from 'react';
 import {
   Printer,
   Copy,
@@ -24,9 +32,19 @@ import {
   formatLength,
   formatTubingLength,
 } from '../core/units';
+import {
+  buildCrossToolLinks,
+  buildFullShareUrl,
+  buildToolHref,
+  parseDripGridParams,
+  registerActiveShareUrlProvider,
+  serializeDripGridParams,
+} from '../lib/tool-params';
 import { useUnitSystem } from '../lib/unit-store';
 import BlueprintSvg from './BlueprintSvg';
 import DownloadPngButton from './DownloadPngButton';
+import RelatedToolsBar from './RelatedToolsBar';
+import ShareLinkButton from './ShareLinkButton';
 import { buildBlueprintFilename } from '../lib/export-blueprint-png';
 
 const DEFAULT_INPUT: DripGridInput = {
@@ -57,78 +75,92 @@ export default function DripGridPlanner({
   syncUrl = true,
 }: DripGridPlannerProps = {}) {
   const [unit] = useUnitSystem();
-  const [input, setInput] = useState<DripGridInput>(() => ({ ...DEFAULT_INPUT, ...initialInput }));
+  const [input, setInputRaw] = useState<DripGridInput>(() => ({ ...DEFAULT_INPUT, ...initialInput }));
   const [copiedParts, setCopiedParts] = useState(false);
   const [ownedParts, setOwnedParts] = useState<Record<string, boolean>>({});
   const svgStageRef = useRef<HTMLDivElement>(null);
+  const isDirtyRef = useRef(false);
   const HeadingTag = headingTag;
 
-  // Hydrate initial state from URL search params on mount (hydration-safe)
+  const setInput = useCallback((updater: SetStateAction<DripGridInput>) => {
+    isDirtyRef.current = true;
+    setInputRaw(updater);
+  }, []);
+
+  // Hydrate initial state from URL search params on mount (hydration-safe, no replaceState)
   useEffect(() => {
     if (!syncUrl) return;
     try {
-      const params = new URLSearchParams(window.location.search);
-      const shapeParam = params.get('shape');
-      const l = Number(params.get('l'));
-      const w = Number(params.get('w'));
-      const arm = Number(params.get('arm'));
-      const h = Number(params.get('h'));
-      const s = params.get('soil');
-      const sp = Number(params.get('spacing'));
-      const f = Number(params.get('flow'));
-
-      setInput((prev) => ({
-        bedShape:
-          shapeParam === 'l-shape' || shapeParam === 'u-shape' || shapeParam === 'rectangle'
-            ? shapeParam
-            : prev.bedShape,
-        lengthFt: Number.isFinite(l) && l >= 2 && l <= 24 ? l : prev.lengthFt,
-        widthFt: Number.isFinite(w) && w >= 1.5 && w <= 16 ? w : prev.widthFt,
-        armWidthFt: Number.isFinite(arm) && arm >= 1.5 && arm <= 4.5 ? arm : prev.armWidthFt,
-        heightIn: Number.isFinite(h) && h >= 6 && h <= 36 ? h : prev.heightIn,
-        soilType: s === 'sand' || s === 'loam' || s === 'clay' ? s : prev.soilType,
-        emitterSpacingIn:
-          sp === 6 || sp === 9 || sp === 12 || sp === 18 ? sp : prev.emitterSpacingIn,
-        emitterFlowGph: f === 1 || f === 1.0 ? 1.0 : f === 0.5 ? 0.5 : prev.emitterFlowGph,
-      }));
+      const parsed = parseDripGridParams(window.location.search);
+      if (parsed.hasParams && Object.keys(parsed.patch).length > 0) {
+        setInputRaw((prev) => ({ ...prev, ...parsed.patch }));
+      }
     } catch {
       // Ignore malformed URL params
     }
   }, [syncUrl]);
 
-  // Sync state to URL query string for sharing without page reload
+  // Sync state to URL query string ONLY after user interaction
   useEffect(() => {
-    if (!syncUrl) return;
+    if (!syncUrl || !isDirtyRef.current) return;
     try {
-      const params = new URLSearchParams();
-      if (input.bedShape && input.bedShape !== 'rectangle') {
-        params.set('shape', input.bedShape);
-        if (input.armWidthFt) params.set('arm', String(input.armWidthFt));
-      }
-      params.set('l', String(input.lengthFt));
-      params.set('w', String(input.widthFt));
-      params.set('h', String(input.heightIn));
-      params.set('soil', input.soilType);
-      params.set('spacing', String(input.emitterSpacingIn));
-      params.set('flow', String(input.emitterFlowGph));
-      const nextUrl = `${window.location.pathname}?${params.toString()}`;
+      const nextUrl = buildToolHref(window.location.pathname, serializeDripGridParams(input, unit));
       window.history.replaceState(null, '', nextUrl);
     } catch {
       // Ignore history API errors
     }
-  }, [input, syncUrl]);
+  }, [input, unit, syncUrl]);
+
+  const getShareUrl = useCallback(
+    () => buildFullShareUrl('/', serializeDripGridParams(input, unit)),
+    [input, unit]
+  );
+
+  useEffect(() => registerActiveShareUrlProvider(getShareUrl), [getShareUrl]);
 
   const result = useMemo(() => calculateDripGrid(input), [input]);
 
+  const ownedCount = useMemo(
+    () => result.bom.filter((item) => Boolean(ownedParts[item.partId])).length,
+    [result.bom, ownedParts]
+  );
+
   const remainingCostUsd = useMemo(() => {
-    return result.bom
-      .filter((item) => !ownedParts[item.partId])
-      .reduce((sum, item) => sum + item.lineTotalUsd, 0);
+    return Number(
+      result.bom
+        .filter((item) => !ownedParts[item.partId])
+        .reduce((sum, item) => sum + item.lineTotalUsd, 0)
+        .toFixed(2)
+    );
   }, [result.bom, ownedParts]);
+
+  const crossToolLinks = useMemo(
+    () =>
+      buildCrossToolLinks({
+        currentTool: 'drip-grid',
+        unit,
+        bedShape: result.bedShape,
+        lengthFt: input.lengthFt,
+        widthFt: input.widthFt,
+        heightIn: input.heightIn,
+        interiorAreaSqFt: result.interiorAreaSqFt,
+        soilType: input.soilType,
+        emitterSpacingIn: input.emitterSpacingIn,
+        emitterFlowGph: input.emitterFlowGph,
+        lateralRunLengthFt: result.lateralRunLengthFt,
+      }),
+    [unit, result.bedShape, result.interiorAreaSqFt, result.lateralRunLengthFt, input]
+  );
+
+  const runCheckHref =
+    crossToolLinks.find((l) => l.id === 'run-check')?.href ?? '/quarter-inch-run-check/';
+  const zoneGphHref =
+    crossToolLinks.find((l) => l.id === 'zone-gph')?.href ?? '/zone-gph-runtime/';
+  const soilMixHref = crossToolLinks.find((l) => l.id === 'soil-mix')?.href ?? '/soil-mix/';
 
   const handleCopyParts = async () => {
     try {
-      await navigator.clipboard.writeText(formatPartsListText(result, unit));
+      await navigator.clipboard.writeText(formatPartsListText(result, unit, ownedParts));
       setCopiedParts(true);
       window.setTimeout(() => setCopiedParts(false), 2000);
     } catch {
@@ -520,9 +552,11 @@ export default function DripGridPlanner({
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-2">
-                <dt className="font-medium text-[#1C2520]">• Est. Cost:</dt>
-                <dd className="font-mono-num font-semibold text-[#1C2520]">
-                  ${result.estimatedCostUsd.toFixed(2)}
+                <dt className="font-medium text-[#1C2520]">
+                  {ownedCount > 0 ? `• Remaining (${ownedCount} owned):` : '• Est. Cost:'}
+                </dt>
+                <dd className="font-mono-num font-semibold text-[#1E3A2F]">
+                  ${(ownedCount > 0 ? remainingCostUsd : result.estimatedCostUsd).toFixed(2)}
                 </dd>
               </div>
             </dl>
@@ -550,14 +584,16 @@ export default function DripGridPlanner({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={handlePrint}
-                className="inline-flex items-center gap-2 rounded-[8px] bg-[#1E3A2F] px-3.5 py-2 text-[13px] font-medium text-white hover:bg-[#162B23] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-[8px] border border-[#1E3A2F] bg-[#1E3A2F] px-2.5 sm:px-3.5 py-2 text-[12px] sm:text-[13px] font-medium text-white hover:bg-[#162B23] transition-colors cursor-pointer whitespace-nowrap min-w-0"
               >
-                <Printer className="w-4 h-4" />
-                <span>Print PDF Blueprint</span>
+                <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span>
+                  Print PDF<span className="hidden sm:inline"> Blueprint</span>
+                </span>
               </button>
 
               <DownloadPngButton
@@ -577,20 +613,24 @@ export default function DripGridPlanner({
               <button
                 type="button"
                 onClick={handleCopyParts}
-                className="inline-flex items-center gap-2 rounded-[8px] border border-[#DDD7CC] bg-white px-3.5 py-2 text-[13px] font-medium text-[#1C2520] hover:border-[#1E3A2F] hover:text-[#1E3A2F] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-[8px] border border-[#DDD7CC] bg-white px-2.5 sm:px-3.5 py-2 text-[12px] sm:text-[13px] font-medium text-[#1C2520] hover:border-[#1E3A2F] hover:text-[#1E3A2F] transition-colors cursor-pointer whitespace-nowrap min-w-0"
               >
                 {copiedParts ? (
                   <>
-                    <Check className="w-4 h-4 text-[#1E3A2F]" />
+                    <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#1E3A2F] shrink-0" />
                     <span>Copied!</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-4 h-4 text-[#5A645E]" />
-                    <span>Copy Parts List</span>
+                    <Copy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#5A645E] shrink-0" />
+                    <span>
+                      Copy Parts<span className="hidden sm:inline"> List</span>
+                    </span>
                   </>
                 )}
               </button>
+
+              <ShareLinkButton getShareUrl={getShareUrl} />
             </div>
           </div>
 
@@ -604,21 +644,32 @@ export default function DripGridPlanner({
       {/* Print-Only Compact 2-Column Hardware Checklist */}
       <div className="print-only mt-4 rounded-[6px] border border-[#C9C1B3] p-3">
         <div className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#1E3A2F] mb-2">
-          Hardware Store Shopping Checklist (Est. ${result.estimatedCostUsd.toFixed(2)})
+          {ownedCount > 0
+            ? `Hardware Store Shopping Checklist (Remaining Est. $${remainingCostUsd.toFixed(
+                2
+              )} • Full Kit $${result.estimatedCostUsd.toFixed(2)})`
+            : `Hardware Store Shopping Checklist (Est. $${result.estimatedCostUsd.toFixed(2)})`}
         </div>
         <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-[11px]">
-          {result.bom.map((item) => (
-            <div key={item.partId} className="flex items-center justify-between border-b border-[#EAE6DD] py-0.5">
-              <span className="text-[#1C2520]">
-                &#9744; {item.name}
-              </span>
-              <span className="font-mono-num font-semibold text-[#1C2520] ml-2">
-                {item.unit === 'ft'
-                  ? formatTubingLength(item.quantity, unit)
-                  : `${item.quantity} ${item.unit}`}
-              </span>
-            </div>
-          ))}
+          {result.bom.map((item) => {
+            const isOwned = Boolean(ownedParts[item.partId]);
+            return (
+              <div
+                key={item.partId}
+                className="flex items-center justify-between border-b border-[#EAE6DD] py-0.5"
+              >
+                <span className={isOwned ? 'text-[#5A645E] line-through' : 'text-[#1C2520]'}>
+                  {isOwned ? '☑' : '☐'} {item.name}
+                  {isOwned ? ' [Owned]' : ''}
+                </span>
+                <span className="font-mono-num font-semibold text-[#1C2520] ml-2">
+                  {item.unit === 'ft'
+                    ? formatTubingLength(item.quantity, unit)
+                    : `${item.quantity} ${item.unit}`}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -686,7 +737,7 @@ export default function DripGridPlanner({
               1/4&quot; Lateral Check
             </span>
             <a
-              href="/quarter-inch-run-check/"
+              href={runCheckHref}
               className="text-[12px] font-medium text-[#1E3A2F] hover:underline inline-flex items-center gap-0.5"
             >
               Details <ArrowRight className="w-3 h-3" />
@@ -712,7 +763,7 @@ export default function DripGridPlanner({
               Est. Timer Runtime
             </span>
             <a
-              href="/zone-gph-runtime/"
+              href={zoneGphHref}
               className="text-[12px] font-medium text-[#1E3A2F] hover:underline inline-flex items-center gap-0.5"
             >
               Zone Tool <ArrowRight className="w-3 h-3" />
@@ -734,7 +785,7 @@ export default function DripGridPlanner({
               Planting Area &amp; Soil
             </span>
             <a
-              href="/soil-mix/"
+              href={soilMixHref}
               className="text-[12px] font-medium text-[#1E3A2F] hover:underline inline-flex items-center gap-0.5"
             >
               Soil Calc <ArrowRight className="w-3 h-3" />
@@ -840,6 +891,28 @@ export default function DripGridPlanner({
           </table>
         </div>
       </section>
+
+      <RelatedToolsBar
+        context={{
+          currentTool: 'drip-grid',
+          unit,
+          bedShape: result.bedShape,
+          lengthFt: input.lengthFt,
+          widthFt: input.widthFt,
+          heightIn: input.heightIn,
+          interiorAreaSqFt: result.interiorAreaSqFt,
+          soilType: input.soilType,
+          emitterSpacingIn: input.emitterSpacingIn,
+          emitterFlowGph: input.emitterFlowGph,
+          lateralRunLengthFt: result.lateralRunLengthFt,
+        }}
+        headingLabel={`${shapePrefix}${headerDims} Bed`}
+        note={
+          result.bedShape !== 'rectangle'
+            ? `Rectangle-only tools auto-match your ${result.interiorAreaSqFt} sq ft net soil cavity.`
+            : undefined
+        }
+      />
     </div>
   );
 }

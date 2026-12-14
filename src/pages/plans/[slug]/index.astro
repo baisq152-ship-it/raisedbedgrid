@@ -164,12 +164,22 @@ const jsonLd = [
     }
     {
       plan.toolType === 'lumber-cut' && (
-        <LumberCutWorkbench client:load initialInput={plan.initialInput} headingTag="h2" />
+        <LumberCutWorkbench
+          client:load
+          initialInput={plan.initialInput}
+          headingTag="h2"
+          syncUrl={false}
+        />
       )
     }
     {
       plan.toolType === 'soil-mix' && (
-        <SoilMixWorkbench client:load initialInput={plan.initialInput} headingTag="h2" />
+        <SoilMixWorkbench
+          client:load
+          initialInput={plan.initialInput}
+          headingTag="h2"
+          syncUrl={false}
+        />
       )
     }
 

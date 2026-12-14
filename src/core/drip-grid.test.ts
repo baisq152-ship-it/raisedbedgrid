@@ -187,6 +187,13 @@ describe('formatPartsListText', () => {
     const metricText = formatPartsListText(result, 'metric');
     expect(metricText).toContain('122 cm × 244 cm');
     expect(metricText).toContain('60.6 L/h');
+
+    const ownedText = formatPartsListText(result, 'us', {
+      'pressure-regulator-25psi': true,
+    });
+    expect(ownedText).toContain('[x]');
+    expect(ownedText).toContain('[Owned]');
+    expect(ownedText).toContain('Remaining Est. Cost:');
   });
 
   it('computes L-shape 8x8 bed geometry, zero open-bay emitters, and high wetting coverage', () => {

@@ -1,5 +1,13 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Printer, Copy, Check } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type SetStateAction,
+} from 'react';
+import { Printer, Copy, Check, X } from 'lucide-react';
 import {
   calculateSoilMix,
   formatSoilMixText,
@@ -13,9 +21,18 @@ import {
   formatVolumeSoil,
   formatWeightLbs,
 } from '../core/units';
+import {
+  buildFullShareUrl,
+  buildToolHref,
+  parseSoilMixParams,
+  registerActiveShareUrlProvider,
+  serializeSoilMixParams,
+} from '../lib/tool-params';
 import { useUnitSystem } from '../lib/unit-store';
 import SoilMixSvg from './SoilMixSvg';
 import DownloadPngButton from './DownloadPngButton';
+import RelatedToolsBar from './RelatedToolsBar';
+import ShareLinkButton from './ShareLinkButton';
 import { buildBlueprintFilename } from '../lib/export-blueprint-png';
 
 const DEFAULT_INPUT: SoilMixInput = {
@@ -39,17 +56,61 @@ function sliderStyle(value: number, min: number, max: number): CSSProperties {
 export interface SoilMixWorkbenchProps {
   initialInput?: Partial<SoilMixInput>;
   headingTag?: 'h1' | 'h2';
+  syncUrl?: boolean;
 }
 
 export default function SoilMixWorkbench({
   initialInput,
   headingTag = 'h1',
+  syncUrl = true,
 }: SoilMixWorkbenchProps = {}) {
   const [unit] = useUnitSystem();
-  const [input, setInput] = useState<SoilMixInput>(() => ({ ...DEFAULT_INPUT, ...initialInput }));
+  const [input, setInputRaw] = useState<SoilMixInput>(() => ({ ...DEFAULT_INPUT, ...initialInput }));
   const [copied, setCopied] = useState(false);
+  const [convertedFrom, setConvertedFrom] = useState<{
+    shape: 'l-shape' | 'u-shape';
+    origAreaSqFt?: number;
+  } | null>(null);
   const svgStageRef = useRef<HTMLDivElement>(null);
+  const isDirtyRef = useRef(false);
   const HeadingTag = headingTag;
+
+  const setInput = useCallback((updater: SetStateAction<SoilMixInput>) => {
+    isDirtyRef.current = true;
+    setInputRaw(updater);
+  }, []);
+
+  useEffect(() => {
+    if (!syncUrl) return;
+    try {
+      const parsed = parseSoilMixParams(window.location.search);
+      if (parsed.hasParams && Object.keys(parsed.patch).length > 0) {
+        setInputRaw((prev) => ({ ...prev, ...parsed.patch }));
+      }
+      if (parsed.fromShape) {
+        setConvertedFrom({ shape: parsed.fromShape, origAreaSqFt: parsed.origAreaSqFt });
+      }
+    } catch {
+      // Ignore malformed URL params
+    }
+  }, [syncUrl]);
+
+  useEffect(() => {
+    if (!syncUrl || !isDirtyRef.current) return;
+    try {
+      const nextUrl = buildToolHref(window.location.pathname, serializeSoilMixParams(input, unit));
+      window.history.replaceState(null, '', nextUrl);
+    } catch {
+      // Ignore history API errors
+    }
+  }, [input, unit, syncUrl]);
+
+  const getShareUrl = useCallback(
+    () => buildFullShareUrl('/soil-mix/', serializeSoilMixParams(input, unit)),
+    [input, unit]
+  );
+
+  useEffect(() => registerActiveShareUrlProvider(getShareUrl), [getShareUrl]);
 
   const result = useMemo(() => calculateSoilMix(input), [input]);
 
@@ -89,6 +150,29 @@ export default function SoilMixWorkbench({
           </div>
         </div>
       </div>
+
+      {convertedFrom && (
+        <div className="no-print flex items-center justify-between gap-3 rounded-[10px] border border-[#3B82A6]/40 bg-[#F2F7FA] px-4 py-2.5 text-[13px] text-[#1C2520]">
+          <span>
+            Area-matched from{' '}
+            <strong>{convertedFrom.shape === 'l-shape' ? 'L-Shape' : 'U-Shape'}</strong> bed
+            {convertedFrom.origAreaSqFt ? ` (${convertedFrom.origAreaSqFt} sq ft net soil cavity)` : ''}{' '}
+            &rarr;{' '}
+            <strong className="font-mono-num">
+              {input.widthFt}&apos; &times; {input.lengthFt}&apos;
+            </strong>{' '}
+            equivalent cavity for accurate soil volume.
+          </span>
+          <button
+            type="button"
+            onClick={() => setConvertedFrom(null)}
+            aria-label="Dismiss conversion notice"
+            className="text-[#5A645E] hover:text-[#1C2520] cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       <section
         aria-label="Soil Mix Calculator Workbench"
@@ -342,14 +426,16 @@ export default function SoilMixWorkbench({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-2 rounded-[8px] bg-[#1E3A2F] px-3.5 py-2 text-[13px] font-medium text-white hover:bg-[#162B23] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-[8px] border border-[#1E3A2F] bg-[#1E3A2F] px-2.5 sm:px-3.5 py-2 text-[12px] sm:text-[13px] font-medium text-white hover:bg-[#162B23] transition-colors cursor-pointer whitespace-nowrap min-w-0"
               >
-                <Printer className="w-4 h-4" />
-                <span>Print Soil Sheet</span>
+                <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span>
+                  Print<span className="hidden sm:inline"> Soil</span> Sheet
+                </span>
               </button>
               <DownloadPngButton
                 containerRef={svgStageRef}
@@ -365,20 +451,21 @@ export default function SoilMixWorkbench({
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center gap-2 rounded-[8px] border border-[#DDD7CC] bg-white px-3.5 py-2 text-[13px] font-medium text-[#1C2520] hover:border-[#1E3A2F] hover:text-[#1E3A2F] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-[8px] border border-[#DDD7CC] bg-white px-2.5 sm:px-3.5 py-2 text-[12px] sm:text-[13px] font-medium text-[#1C2520] hover:border-[#1E3A2F] hover:text-[#1E3A2F] transition-colors cursor-pointer whitespace-nowrap min-w-0"
               >
                 {copied ? (
                   <>
-                    <Check className="w-4 h-4 text-[#1E3A2F]" />
+                    <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#1E3A2F] shrink-0" />
                     <span>Copied!</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-4 h-4 text-[#5A645E]" />
+                    <Copy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#5A645E] shrink-0" />
                     <span>Copy Soil List</span>
                   </>
                 )}
               </button>
+              <ShareLinkButton getShareUrl={getShareUrl} />
             </div>
           </div>
 
@@ -434,6 +521,18 @@ export default function SoilMixWorkbench({
           </table>
         </div>
       </section>
+
+      <RelatedToolsBar
+        context={{
+          currentTool: 'soil-mix',
+          unit,
+          lengthFt: input.lengthFt,
+          widthFt: input.widthFt,
+          heightIn: input.heightIn,
+          lateralRunLengthFt: input.lengthFt,
+        }}
+        headingLabel={`${input.widthFt}' × ${input.lengthFt}' Bed`}
+      />
     </div>
   );
 }

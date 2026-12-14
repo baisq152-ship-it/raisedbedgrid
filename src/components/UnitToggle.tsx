@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Share2, Check } from 'lucide-react';
+import { getActiveShareUrl } from '../lib/tool-params';
 import { useUnitSystem } from '../lib/unit-store';
 
 export default function UnitToggle() {
@@ -8,7 +9,7 @@ export default function UnitToggle() {
 
   const handleCopyShareLink = async () => {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(getActiveShareUrl(unit));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -27,7 +28,7 @@ export default function UnitToggle() {
           type="button"
           onClick={() => setUnit('us')}
           aria-pressed={unit === 'us'}
-          className={`px-2 sm:px-2.5 py-1 text-[10.5px] sm:text-[11px] font-mono-num font-medium rounded-[6px] transition-colors cursor-pointer whitespace-nowrap ${
+          className={`px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-mono-num font-medium rounded-[6px] transition-colors cursor-pointer whitespace-nowrap ${
             unit === 'us'
               ? 'bg-[#1E3A2F] text-white'
               : 'text-[#5A645E] hover:text-[#1C2520]'
@@ -39,7 +40,7 @@ export default function UnitToggle() {
           type="button"
           onClick={() => setUnit('metric')}
           aria-pressed={unit === 'metric'}
-          className={`px-2 sm:px-2.5 py-1 text-[10.5px] sm:text-[11px] font-mono-num font-medium rounded-[6px] transition-colors cursor-pointer whitespace-nowrap ${
+          className={`px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-mono-num font-medium rounded-[6px] transition-colors cursor-pointer whitespace-nowrap ${
             unit === 'metric'
               ? 'bg-[#1E3A2F] text-white'
               : 'text-[#5A645E] hover:text-[#1C2520]'

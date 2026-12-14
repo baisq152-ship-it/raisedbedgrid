@@ -689,7 +689,11 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
   };
 }
 
-export function formatPartsListText(result: DripGridResult, unit: UnitSystem): string {
+export function formatPartsListText(
+  result: DripGridResult,
+  unit: UnitSystem,
+  ownedParts: Record<string, boolean> = {}
+): string {
   const { input, bedShape, armWidthFt, walkwayWidthFt } = result;
   const dimLabel = `${formatDimensionFeetInches(input.widthFt, unit)} × ${formatDimensionFeetInches(input.lengthFt, unit)}`;
   const shapeNote =
@@ -702,6 +706,19 @@ export function formatPartsListText(result: DripGridResult, unit: UnitSystem): s
   const spacingLabel = formatInches(input.emitterSpacingIn, unit);
   const flowLabel = formatFlow(result.totalFlowGph, unit);
 
+  const ownedCount = result.bom.filter((item) => Boolean(ownedParts[item.partId])).length;
+  const remainingCostUsd = Number(
+    result.bom
+      .filter((item) => !ownedParts[item.partId])
+      .reduce((sum, item) => sum + item.lineTotalUsd, 0)
+      .toFixed(2)
+  );
+
+  const totalLine =
+    ownedCount > 0
+      ? `Remaining Est. Cost: ~$${remainingCostUsd.toFixed(2)} USD (Full Kit Est.: ~$${result.estimatedCostUsd.toFixed(2)} USD • ${ownedCount} owned)`
+      : `Estimated Hardware Total: ~$${result.estimatedCostUsd.toFixed(2)} USD`;
+
   const lines: string[] = [
     `RaisedBedGrid — Raised Bed Drip Irrigation Hardware List`,
     `Bed Size: ${dimLabel}${shapeNote} | Soil: ${soilLabel} | Grid: ${spacingLabel}`,
@@ -713,10 +730,13 @@ export function formatPartsListText(result: DripGridResult, unit: UnitSystem): s
         item.unit === 'ft'
           ? formatTubingLength(item.quantity, unit)
           : `${item.quantity} ${item.unit}`;
-      return `[ ] ${qtyStr.padEnd(8)} ${item.name} (~$${item.lineTotalUsd.toFixed(2)})`;
+      const isOwned = Boolean(ownedParts[item.partId]);
+      const checkBox = isOwned ? '[x]' : '[ ]';
+      const ownedTag = isOwned ? ' [Owned]' : '';
+      return `${checkBox} ${qtyStr.padEnd(8)} ${item.name} (~$${item.lineTotalUsd.toFixed(2)})${ownedTag}`;
     }),
     ``,
-    `Estimated Hardware Total: ~$${result.estimatedCostUsd.toFixed(2)} USD`,
+    totalLine,
     `Generated free at ${SITE_URL}/`,
   ];
 

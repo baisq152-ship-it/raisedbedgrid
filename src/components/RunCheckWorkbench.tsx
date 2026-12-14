@@ -1,4 +1,12 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type SetStateAction,
+} from 'react';
 import { Printer, Copy, Check, AlertTriangle, CheckCircle2, ArrowRight } from 'lucide-react';
 import {
   calculateRunCheck,
@@ -10,9 +18,19 @@ import {
   type RunEmitterSpacingIn,
 } from '../core/run-check';
 import { formatFlow, formatPressure, formatTubingLength } from '../core/units';
+import {
+  buildCrossToolLinks,
+  buildFullShareUrl,
+  buildToolHref,
+  parseRunCheckParams,
+  registerActiveShareUrlProvider,
+  serializeRunCheckParams,
+} from '../lib/tool-params';
 import { useUnitSystem } from '../lib/unit-store';
 import RunCheckSvg from './RunCheckSvg';
 import DownloadPngButton from './DownloadPngButton';
+import RelatedToolsBar from './RelatedToolsBar';
+import ShareLinkButton from './ShareLinkButton';
 import { buildBlueprintFilename } from '../lib/export-blueprint-png';
 
 const DEFAULT_INPUT: RunCheckInput = {
@@ -32,11 +50,58 @@ function sliderStyle(value: number, min: number, max: number): CSSProperties {
 
 export default function RunCheckWorkbench() {
   const [unit] = useUnitSystem();
-  const [input, setInput] = useState<RunCheckInput>(DEFAULT_INPUT);
+  const [input, setInputRaw] = useState<RunCheckInput>(DEFAULT_INPUT);
   const [copied, setCopied] = useState(false);
   const svgStageRef = useRef<HTMLDivElement>(null);
+  const isDirtyRef = useRef(false);
+
+  const setInput = useCallback((updater: SetStateAction<RunCheckInput>) => {
+    isDirtyRef.current = true;
+    setInputRaw(updater);
+  }, []);
+
+  useEffect(() => {
+    try {
+      const parsed = parseRunCheckParams(window.location.search);
+      if (parsed.hasParams && Object.keys(parsed.patch).length > 0) {
+        setInputRaw((prev) => ({ ...prev, ...parsed.patch }));
+      }
+    } catch {
+      // Ignore malformed URL params
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isDirtyRef.current) return;
+    try {
+      const nextUrl = buildToolHref(window.location.pathname, serializeRunCheckParams(input, unit));
+      window.history.replaceState(null, '', nextUrl);
+    } catch {
+      // Ignore history API errors
+    }
+  }, [input, unit]);
+
+  const getShareUrl = useCallback(
+    () => buildFullShareUrl('/quarter-inch-run-check/', serializeRunCheckParams(input, unit)),
+    [input, unit]
+  );
+
+  useEffect(() => registerActiveShareUrlProvider(getShareUrl), [getShareUrl]);
 
   const result = useMemo(() => calculateRunCheck(input), [input]);
+
+  const zoneGphHref = useMemo(() => {
+    const links = buildCrossToolLinks({
+      currentTool: 'run-check',
+      unit,
+      lengthFt: Math.min(24, Math.max(2, Math.round(input.totalRunLengthFt))),
+      widthFt: 4,
+      emitterSpacingIn: input.emitterSpacingIn,
+      emitterFlowGph: input.emitterFlowGph,
+      lateralRunLengthFt: input.totalRunLengthFt,
+    });
+    return links.find((l) => l.id === 'zone-gph')?.href ?? '/zone-gph-runtime/';
+  }, [unit, input.totalRunLengthFt, input.emitterSpacingIn, input.emitterFlowGph]);
 
   const handleCopy = async () => {
     try {
@@ -346,14 +411,16 @@ export default function RunCheckWorkbench() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-2 rounded-[8px] bg-[#1E3A2F] px-3.5 py-2 text-[13px] font-medium text-white hover:bg-[#162B23] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-[8px] border border-[#1E3A2F] bg-[#1E3A2F] px-2.5 sm:px-3.5 py-2 text-[12px] sm:text-[13px] font-medium text-white hover:bg-[#162B23] transition-colors cursor-pointer whitespace-nowrap min-w-0"
               >
-                <Printer className="w-4 h-4" />
-                <span>Print PDF Report</span>
+                <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span>
+                  Print PDF<span className="hidden sm:inline"> Report</span>
+                </span>
               </button>
               <DownloadPngButton
                 containerRef={svgStageRef}
@@ -372,20 +439,23 @@ export default function RunCheckWorkbench() {
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center gap-2 rounded-[8px] border border-[#DDD7CC] bg-white px-3.5 py-2 text-[13px] font-medium text-[#1C2520] hover:border-[#1E3A2F] hover:text-[#1E3A2F] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-[8px] border border-[#DDD7CC] bg-white px-2.5 sm:px-3.5 py-2 text-[12px] sm:text-[13px] font-medium text-[#1C2520] hover:border-[#1E3A2F] hover:text-[#1E3A2F] transition-colors cursor-pointer whitespace-nowrap min-w-0"
               >
                 {copied ? (
                   <>
-                    <Check className="w-4 h-4 text-[#1E3A2F]" />
+                    <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#1E3A2F] shrink-0" />
                     <span>Copied!</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-4 h-4 text-[#5A645E]" />
-                    <span>Copy Spec Sheet</span>
+                    <Copy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#5A645E] shrink-0" />
+                    <span>
+                      Copy<span className="hidden sm:inline"> Spec</span> Sheet
+                    </span>
                   </>
                 )}
               </button>
+              <ShareLinkButton getShareUrl={getShareUrl} />
             </div>
           </div>
 
@@ -446,7 +516,7 @@ export default function RunCheckWorkbench() {
           <div className="flex items-center justify-between">
             <span className="text-[12.5px] font-semibold text-[#1C2520]">Next Step</span>
             <a
-              href="/zone-gph-runtime/"
+              href={zoneGphHref}
               className="text-[12px] font-medium text-[#1E3A2F] hover:underline inline-flex items-center gap-0.5"
             >
               Zone GPH <ArrowRight className="w-3 h-3" />
@@ -460,6 +530,19 @@ export default function RunCheckWorkbench() {
           </p>
         </div>
       </section>
+
+      <RelatedToolsBar
+        context={{
+          currentTool: 'run-check',
+          unit,
+          lengthFt: Math.min(24, Math.max(2, Math.round(input.totalRunLengthFt))),
+          widthFt: 4,
+          emitterSpacingIn: input.emitterSpacingIn,
+          emitterFlowGph: input.emitterFlowGph,
+          lateralRunLengthFt: input.totalRunLengthFt,
+        }}
+        headingLabel={`${formatTubingLength(input.totalRunLengthFt, unit)} Lateral Run`}
+      />
     </div>
   );
 }

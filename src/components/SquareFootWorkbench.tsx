@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Printer, Copy, Check, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Printer, Copy, Check, AlertTriangle, CheckCircle2, X } from 'lucide-react';
 import {
   buildSquareFootPreset,
   calculateSquareFootPlan,
@@ -10,9 +10,18 @@ import {
 } from '../core/square-foot';
 import { SOIL_SPECS, type SoilType } from '../core/standards';
 import { formatDimensionFeetInches, formatFlow, formatInches } from '../core/units';
+import {
+  buildFullShareUrl,
+  buildToolHref,
+  parseSquareFootParams,
+  registerActiveShareUrlProvider,
+  serializeSquareFootParams,
+} from '../lib/tool-params';
 import { useUnitSystem } from '../lib/unit-store';
 import SquareFootSvg from './SquareFootSvg';
 import DownloadPngButton from './DownloadPngButton';
+import RelatedToolsBar from './RelatedToolsBar';
+import ShareLinkButton from './ShareLinkButton';
 import { buildBlueprintFilename } from '../lib/export-blueprint-png';
 
 function sliderStyle(value: number, min: number, max: number): CSSProperties {
@@ -22,16 +31,78 @@ function sliderStyle(value: number, min: number, max: number): CSSProperties {
 
 export default function SquareFootWorkbench() {
   const [unit] = useUnitSystem();
-  const [lengthFt, setLengthFt] = useState(8);
-  const [widthFt, setWidthFt] = useState(4);
-  const [soilType, setSoilType] = useState<SoilType>('loam');
-  const [dripSpacingIn, setDripSpacingIn] = useState<6 | 12>(12);
-  const [squares, setSquares] = useState<(CropId | null)[]>(() =>
+  const [lengthFt, setLengthFtRaw] = useState(8);
+  const [widthFt, setWidthFtRaw] = useState(4);
+  const [soilType, setSoilTypeRaw] = useState<SoilType>('loam');
+  const [dripSpacingIn, setDripSpacingInRaw] = useState<6 | 12>(12);
+  const [squares, setSquaresRaw] = useState<(CropId | null)[]>(() =>
     buildSquareFootPreset(8, 4, 'classic-kitchen')
   );
   const [activeBrush, setActiveBrush] = useState<CropId | 'erase'>('tomato');
   const [copied, setCopied] = useState(false);
+  const [convertedFrom, setConvertedFrom] = useState<{
+    shape: 'l-shape' | 'u-shape';
+    origAreaSqFt?: number;
+  } | null>(null);
   const svgStageRef = useRef<HTMLDivElement>(null);
+  const isDirtyRef = useRef(false);
+
+  const setSoilType = (val: SoilType) => {
+    isDirtyRef.current = true;
+    setSoilTypeRaw(val);
+  };
+  const setDripSpacingIn = (val: 6 | 12) => {
+    isDirtyRef.current = true;
+    setDripSpacingInRaw(val);
+  };
+
+  useEffect(() => {
+    try {
+      const parsed = parseSquareFootParams(window.location.search);
+      if (parsed.hasParams) {
+        const nextL = parsed.patch.lengthFt ?? 8;
+        const nextW = parsed.patch.widthFt ?? 4;
+        if (parsed.patch.lengthFt !== undefined) setLengthFtRaw(nextL);
+        if (parsed.patch.widthFt !== undefined) setWidthFtRaw(nextW);
+        if (parsed.patch.soilType) setSoilTypeRaw(parsed.patch.soilType);
+        if (parsed.patch.dripSpacingIn) setDripSpacingInRaw(parsed.patch.dripSpacingIn);
+        if (parsed.patch.squares) {
+          setSquaresRaw(parsed.patch.squares);
+        } else if (parsed.patch.lengthFt !== undefined || parsed.patch.widthFt !== undefined) {
+          setSquaresRaw(buildSquareFootPreset(nextL, nextW, 'classic-kitchen'));
+        }
+      }
+      if (parsed.fromShape) {
+        setConvertedFrom({ shape: parsed.fromShape, origAreaSqFt: parsed.origAreaSqFt });
+      }
+    } catch {
+      // Ignore malformed URL params
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isDirtyRef.current) return;
+    try {
+      const params = serializeSquareFootParams(
+        { lengthFt, widthFt, soilType, dripSpacingIn, squares },
+        unit
+      );
+      window.history.replaceState(null, '', buildToolHref(window.location.pathname, params));
+    } catch {
+      // Ignore history API errors
+    }
+  }, [lengthFt, widthFt, soilType, dripSpacingIn, squares, unit]);
+
+  const getShareUrl = useCallback(
+    () =>
+      buildFullShareUrl(
+        '/square-foot-grid/',
+        serializeSquareFootParams({ lengthFt, widthFt, soilType, dripSpacingIn, squares }, unit)
+      ),
+    [lengthFt, widthFt, soilType, dripSpacingIn, squares, unit]
+  );
+
+  useEffect(() => registerActiveShareUrlProvider(getShareUrl), [getShareUrl]);
 
   const result = useMemo(
     () =>
@@ -47,7 +118,8 @@ export default function SquareFootWorkbench() {
   );
 
   const handleSquareClick = (index: number) => {
-    setSquares((prev) => {
+    isDirtyRef.current = true;
+    setSquaresRaw((prev) => {
       const next = [...prev];
       next[index] = activeBrush === 'erase' ? null : activeBrush;
       return next;
@@ -55,13 +127,15 @@ export default function SquareFootWorkbench() {
   };
 
   const applyPreset = (preset: SquareFootPresetId) => {
-    setSquares(buildSquareFootPreset(lengthFt, widthFt, preset));
+    isDirtyRef.current = true;
+    setSquaresRaw(buildSquareFootPreset(lengthFt, widthFt, preset));
   };
 
   const handleResize = (nextL: number, nextW: number) => {
-    setLengthFt(nextL);
-    setWidthFt(nextW);
-    setSquares(buildSquareFootPreset(nextL, nextW, 'classic-kitchen'));
+    isDirtyRef.current = true;
+    setLengthFtRaw(nextL);
+    setWidthFtRaw(nextW);
+    setSquaresRaw(buildSquareFootPreset(nextL, nextW, 'classic-kitchen'));
   };
 
   const handleCopy = async () => {
@@ -97,6 +171,29 @@ export default function SquareFootWorkbench() {
           </div>
         </div>
       </div>
+
+      {convertedFrom && (
+        <div className="no-print flex items-center justify-between gap-3 rounded-[10px] border border-[#3B82A6]/40 bg-[#F2F7FA] px-4 py-2.5 text-[13px] text-[#1C2520]">
+          <span>
+            Area-matched from{' '}
+            <strong>{convertedFrom.shape === 'l-shape' ? 'L-Shape' : 'U-Shape'}</strong> bed
+            {convertedFrom.origAreaSqFt ? ` (${convertedFrom.origAreaSqFt} sq ft net soil cavity)` : ''}{' '}
+            &rarr;{' '}
+            <strong className="font-mono-num">
+              {widthFt}&apos; &times; {lengthFt}&apos; ({widthFt * lengthFt} squares)
+            </strong>{' '}
+            equivalent grid.
+          </span>
+          <button
+            type="button"
+            onClick={() => setConvertedFrom(null)}
+            aria-label="Dismiss conversion notice"
+            className="text-[#5A645E] hover:text-[#1C2520] cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       <section
         aria-label="Square Foot Gardening Workbench"
@@ -292,14 +389,16 @@ export default function SquareFootWorkbench() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-2 rounded-[8px] bg-[#1E3A2F] px-3.5 py-2 text-[13px] font-medium text-white hover:bg-[#162B23] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-[8px] border border-[#1E3A2F] bg-[#1E3A2F] px-2.5 sm:px-3.5 py-2 text-[12px] sm:text-[13px] font-medium text-white hover:bg-[#162B23] transition-colors cursor-pointer whitespace-nowrap min-w-0"
               >
-                <Printer className="w-4 h-4" />
-                <span>Print Planting Map</span>
+                <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span>
+                  Print<span className="hidden sm:inline"> Planting</span> Map
+                </span>
               </button>
               <DownloadPngButton
                 containerRef={svgStageRef}
@@ -310,20 +409,23 @@ export default function SquareFootWorkbench() {
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center gap-2 rounded-[8px] border border-[#DDD7CC] bg-white px-3.5 py-2 text-[13px] font-medium text-[#1C2520] hover:border-[#1E3A2F] hover:text-[#1E3A2F] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-[8px] border border-[#DDD7CC] bg-white px-2.5 sm:px-3.5 py-2 text-[12px] sm:text-[13px] font-medium text-[#1C2520] hover:border-[#1E3A2F] hover:text-[#1E3A2F] transition-colors cursor-pointer whitespace-nowrap min-w-0"
               >
                 {copied ? (
                   <>
-                    <Check className="w-4 h-4 text-[#1E3A2F]" />
+                    <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#1E3A2F] shrink-0" />
                     <span>Copied!</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-4 h-4 text-[#5A645E]" />
-                    <span>Copy Crop List</span>
+                    <Copy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#5A645E] shrink-0" />
+                    <span>
+                      Copy<span className="hidden sm:inline"> Crop</span> List
+                    </span>
                   </>
                 )}
               </button>
+              <ShareLinkButton getShareUrl={getShareUrl} />
             </div>
           </div>
 
@@ -389,6 +491,20 @@ export default function SquareFootWorkbench() {
           </p>
         </div>
       </section>
+
+      <RelatedToolsBar
+        context={{
+          currentTool: 'square-foot',
+          unit,
+          lengthFt,
+          widthFt,
+          soilType,
+          emitterSpacingIn: dripSpacingIn,
+          emitterFlowGph: 0.5,
+          lateralRunLengthFt: lengthFt,
+        }}
+        headingLabel={`${widthFt}' × ${lengthFt}' Bed`}
+      />
     </div>
   );
 }

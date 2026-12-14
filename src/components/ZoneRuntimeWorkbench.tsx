@@ -1,4 +1,12 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type SetStateAction,
+} from 'react';
 import {
   Printer,
   Copy,
@@ -7,6 +15,7 @@ import {
   Trash2,
   AlertTriangle,
   CheckCircle2,
+  X,
 } from 'lucide-react';
 import {
   calculateZoneRuntime,
@@ -24,9 +33,18 @@ import {
   formatPrecipRate,
   formatVolumeGallons,
 } from '../core/units';
+import {
+  buildFullShareUrl,
+  buildToolHref,
+  parseZoneRuntimeParams,
+  registerActiveShareUrlProvider,
+  serializeZoneRuntimeParams,
+} from '../lib/tool-params';
 import { useUnitSystem } from '../lib/unit-store';
 import ZoneRuntimeSvg from './ZoneRuntimeSvg';
 import DownloadPngButton from './DownloadPngButton';
+import RelatedToolsBar from './RelatedToolsBar';
+import ShareLinkButton from './ShareLinkButton';
 import { buildBlueprintFilename } from '../lib/export-blueprint-png';
 
 const INITIAL_INPUT: ZoneRuntimeInput = {
@@ -64,8 +82,49 @@ function sliderStyle(value: number, min: number, max: number): CSSProperties {
 export default function ZoneRuntimeWorkbench() {
   const [unit] = useUnitSystem();
   const svgStageRef = useRef<HTMLDivElement>(null);
-  const [input, setInput] = useState<ZoneRuntimeInput>(INITIAL_INPUT);
+  const [input, setInputRaw] = useState<ZoneRuntimeInput>(INITIAL_INPUT);
   const [copied, setCopied] = useState(false);
+  const [convertedFrom, setConvertedFrom] = useState<{
+    shape: 'l-shape' | 'u-shape';
+    origAreaSqFt?: number;
+  } | null>(null);
+  const isDirtyRef = useRef(false);
+
+  const setInput = useCallback((updater: SetStateAction<ZoneRuntimeInput>) => {
+    isDirtyRef.current = true;
+    setInputRaw(updater);
+  }, []);
+
+  useEffect(() => {
+    try {
+      const parsed = parseZoneRuntimeParams(window.location.search);
+      if (parsed.hasParams && Object.keys(parsed.patch).length > 0) {
+        setInputRaw((prev) => ({ ...prev, ...parsed.patch }));
+      }
+      if (parsed.fromShape) {
+        setConvertedFrom({ shape: parsed.fromShape, origAreaSqFt: parsed.origAreaSqFt });
+      }
+    } catch {
+      // Ignore malformed URL params
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isDirtyRef.current) return;
+    try {
+      const nextUrl = buildToolHref(window.location.pathname, serializeZoneRuntimeParams(input, unit));
+      window.history.replaceState(null, '', nextUrl);
+    } catch {
+      // Ignore history API errors
+    }
+  }, [input, unit]);
+
+  const getShareUrl = useCallback(
+    () => buildFullShareUrl('/zone-gph-runtime/', serializeZoneRuntimeParams(input, unit)),
+    [input, unit]
+  );
+
+  useEffect(() => registerActiveShareUrlProvider(getShareUrl), [getShareUrl]);
 
   const result = useMemo(() => calculateZoneRuntime(input), [input]);
 
@@ -143,6 +202,29 @@ export default function ZoneRuntimeWorkbench() {
           </div>
         </div>
       </div>
+
+      {convertedFrom && (
+        <div className="no-print flex items-center justify-between gap-3 rounded-[10px] border border-[#3B82A6]/40 bg-[#F2F7FA] px-4 py-2.5 text-[13px] text-[#1C2520]">
+          <span>
+            Area-matched from{' '}
+            <strong>{convertedFrom.shape === 'l-shape' ? 'L-Shape' : 'U-Shape'}</strong> bed
+            {convertedFrom.origAreaSqFt ? ` (${convertedFrom.origAreaSqFt} sq ft net soil cavity)` : ''}{' '}
+            &rarr;{' '}
+            <strong className="font-mono-num">
+              {input.beds[0]?.widthFt}&apos; &times; {input.beds[0]?.lengthFt}&apos;
+            </strong>{' '}
+            equivalent bed.
+          </span>
+          <button
+            type="button"
+            onClick={() => setConvertedFrom(null)}
+            aria-label="Dismiss conversion notice"
+            className="text-[#5A645E] hover:text-[#1C2520] cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Main 2-Column Workbench */}
       <section
@@ -415,14 +497,16 @@ export default function ZoneRuntimeWorkbench() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-2 rounded-[8px] bg-[#1E3A2F] px-3.5 py-2 text-[13px] font-medium text-white hover:bg-[#162B23] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-[8px] border border-[#1E3A2F] bg-[#1E3A2F] px-2.5 sm:px-3.5 py-2 text-[12px] sm:text-[13px] font-medium text-white hover:bg-[#162B23] transition-colors cursor-pointer whitespace-nowrap min-w-0"
               >
-                <Printer className="w-4 h-4" />
-                <span>Print Timer Sheet</span>
+                <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span>
+                  Print<span className="hidden sm:inline"> Timer</span> Sheet
+                </span>
               </button>
               <DownloadPngButton
                 containerRef={svgStageRef}
@@ -440,20 +524,21 @@ export default function ZoneRuntimeWorkbench() {
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center gap-2 rounded-[8px] border border-[#DDD7CC] bg-white px-3.5 py-2 text-[13px] font-medium text-[#1C2520] hover:border-[#1E3A2F] hover:text-[#1E3A2F] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-[8px] border border-[#DDD7CC] bg-white px-2.5 sm:px-3.5 py-2 text-[12px] sm:text-[13px] font-medium text-[#1C2520] hover:border-[#1E3A2F] hover:text-[#1E3A2F] transition-colors cursor-pointer whitespace-nowrap min-w-0"
               >
                 {copied ? (
                   <>
-                    <Check className="w-4 h-4 text-[#1E3A2F]" />
+                    <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#1E3A2F] shrink-0" />
                     <span>Copied!</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-4 h-4 text-[#5A645E]" />
+                    <Copy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#5A645E] shrink-0" />
                     <span>Copy Schedule</span>
                   </>
                 )}
               </button>
+              <ShareLinkButton getShareUrl={getShareUrl} />
             </div>
           </div>
 
@@ -575,6 +660,22 @@ export default function ZoneRuntimeWorkbench() {
           </table>
         </div>
       </section>
+
+      <RelatedToolsBar
+        context={{
+          currentTool: 'zone-gph',
+          unit,
+          lengthFt: input.beds[0]?.lengthFt ?? 8,
+          widthFt: input.beds[0]?.widthFt ?? 4,
+          soilType: input.beds[0]?.soilType ?? 'loam',
+          emitterSpacingIn: input.beds[0]?.emitterSpacingIn ?? 12,
+          emitterFlowGph: input.beds[0]?.emitterFlowGph ?? 0.5,
+          lateralRunLengthFt: input.beds[0]?.lengthFt ?? 8,
+        }}
+        headingLabel={`${input.beds[0]?.name ?? 'Primary Bed'} (${input.beds[0]?.widthFt ?? 4}' × ${
+          input.beds[0]?.lengthFt ?? 8
+        }')`}
+      />
     </div>
   );
 }
