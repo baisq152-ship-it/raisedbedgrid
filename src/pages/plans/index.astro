@@ -1,0 +1,247 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { calculateDripGrid } from '../../core/drip-grid';
+import { calculateLumberCut } from '../../core/lumber-cut';
+import { calculateSoilMix } from '../../core/soil-mix';
+import { PLANS_HUB_META, PRESET_PLANS, type PresetPlan } from '../../data/preset-plans';
+import { SITE_URL } from '../../data/site';
+
+function getSummaryChips(plan: PresetPlan): string[] {
+  if (plan.toolType === 'drip-grid') {
+    const res = calculateDripGrid(plan.initialInput);
+    return [
+      `${res.rowCount} Rows`,
+      `${res.totalEmitters} Emitters`,
+      `${res.totalFlowGph.toFixed(1)} GPH`,
+      `${res.wettingCoveragePct}% Wetted`,
+    ];
+  }
+  if (plan.toolType === 'lumber-cut') {
+    const res = calculateLumberCut(plan.initialInput);
+    return [
+      `${res.stockBoards.length} Boards @ ${plan.initialInput.stockLengthFt}'`,
+      `${res.finishedHeightIn}" Tall`,
+      `${res.materialEfficiencyPct}% Yield`,
+    ];
+  }
+  const res = calculateSoilMix(plan.initialInput);
+  return [
+    `${res.totalWithSettlingCuFt.toFixed(1)} cu ft`,
+    `${res.totalCubicYards} cu yd`,
+    `${res.retailBagCount} Bags`,
+  ];
+}
+
+const dripPlans = PRESET_PLANS.filter((p) => p.toolType === 'drip-grid');
+const lumberPlans = PRESET_PLANS.filter((p) => p.toolType === 'lumber-cut');
+const soilPlans = PRESET_PLANS.filter((p) => p.toolType === 'soil-mix');
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: PLANS_HUB_META.title,
+    url: `${SITE_URL}${PLANS_HUB_META.href}`,
+    description: PLANS_HUB_META.description,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+      { '@type': 'ListItem', position: 2, name: 'Size Plans', item: `${SITE_URL}/plans/` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'RaisedBedGrid Golden-Size Blueprint Plans',
+    itemListElement: PRESET_PLANS.map((plan, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: plan.h1,
+      url: `${SITE_URL}${plan.href}`,
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={PLANS_HUB_META.title}
+  description={PLANS_HUB_META.description}
+  canonicalPath="/plans/"
+  jsonLd={jsonLd}
+>
+  <div class="space-y-8">
+    <!-- Breadcrumb -->
+    <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-[12.5px] font-mono-num text-[#5A645E]">
+      <a href="/" class="hover:text-[#1E3A2F] transition-colors">Home</a>
+      <span aria-hidden="true">/</span>
+      <span class="text-[#1C2520] font-semibold">Size Plans</span>
+    </nav>
+
+    <!-- Hero -->
+    <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6 sm:p-8">
+      <div class="inline-flex items-center gap-2 rounded-full border border-[#DDD7CC] bg-white px-3 py-1 text-[11.5px] font-mono-num font-semibold uppercase tracking-[0.06em] text-[#1E3A2F]">
+        <span class="w-2 h-2 rounded-full bg-[#C86D51]" aria-hidden="true"></span>
+        <span>Golden-Size Architectural Blueprints</span>
+      </div>
+      <h1 class="mt-3 font-[family-name:var(--font-display)] text-[26px] sm:text-[32px] font-semibold leading-tight tracking-[-0.02em] text-[#1E3A2F]">
+        Raised Garden Bed Blueprint Plans by Size
+      </h1>
+      <p class="mt-2.5 text-[15.5px] leading-relaxed text-[#38423C] max-w-[70ch]">
+        Jump straight into pre-calibrated SVG blueprints, hardware store bills of materials, and 1-page printable workshop PDFs for the most popular US raised bed footprints: 4&times;8, 4&times;4, 3&times;6, and 2&times;8.
+      </p>
+
+      <div class="mt-5 flex flex-wrap gap-2">
+        <a href="#drip-plans" class="rounded-[8px] border border-[#DDD7CC] bg-white px-3 py-1.5 text-[12.5px] font-mono-num font-medium text-[#1E3A2F] hover:border-[#1E3A2F] transition-colors">
+          Drip Irrigation ({dripPlans.length})
+        </a>
+        <a href="#lumber-plans" class="rounded-[8px] border border-[#DDD7CC] bg-white px-3 py-1.5 text-[12.5px] font-mono-num font-medium text-[#1E3A2F] hover:border-[#1E3A2F] transition-colors">
+          Lumber Cut Lists ({lumberPlans.length})
+        </a>
+        <a href="#soil-plans" class="rounded-[8px] border border-[#DDD7CC] bg-white px-3 py-1.5 text-[12.5px] font-mono-num font-medium text-[#1E3A2F] hover:border-[#1E3A2F] transition-colors">
+          Soil &amp; Mel&apos;s Mix ({soilPlans.length})
+        </a>
+      </div>
+    </section>
+
+    <!-- Drip Irrigation Plans -->
+    <section id="drip-plans" class="space-y-4">
+      <div class="flex items-baseline justify-between gap-4 border-b border-[#DDD7CC] pb-2">
+        <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1E3A2F]">
+          Drip Irrigation Layout Blueprints
+        </h2>
+        <a href="/" class="text-[13px] font-mono-num font-semibold text-[#C86D51] hover:underline whitespace-nowrap">
+          Custom Drip Grid &rarr;
+        </a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {
+          dripPlans.map((plan) => (
+            <a
+              href={plan.href}
+              class="group rounded-[10px] border border-[#DDD7CC] bg-white p-5 hover:border-[#1E3A2F] transition-colors flex flex-col justify-between gap-4"
+            >
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="rounded-[6px] bg-[#EFECE4] px-2.5 py-0.5 text-[11.5px] font-mono-num font-semibold text-[#1E3A2F]">
+                    {plan.sizeLabel}
+                  </span>
+                  <span class="text-[11.5px] font-mono-num text-[#5A645E]">
+                    {plan.categoryLabel}
+                  </span>
+                </div>
+                <h3 class="mt-3 font-[family-name:var(--font-display)] text-[19px] font-semibold text-[#1C2520] group-hover:text-[#1E3A2F]">
+                  {plan.h1}
+                </h3>
+                <p class="mt-1.5 text-[14px] leading-relaxed text-[#5A645E]">
+                  {plan.subtitle}
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-1.5 pt-3 border-t border-[#ECE7DC]">
+                {getSummaryChips(plan).map((chip) => (
+                  <span class="rounded-[6px] border border-[#DDD7CC] bg-[#FAF9F5] px-2 py-0.5 text-[11.5px] font-mono-num text-[#1C2520]">
+                    {chip}
+                  </span>
+                ))}
+              </div>
+            </a>
+          ))
+        }
+      </div>
+    </section>
+
+    <!-- Lumber Cut Plans -->
+    <section id="lumber-plans" class="space-y-4">
+      <div class="flex items-baseline justify-between gap-4 border-b border-[#DDD7CC] pb-2">
+        <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1E3A2F]">
+          Cedar Lumber Cut Lists &amp; Nesting
+        </h2>
+        <a href="/lumber-cut/" class="text-[13px] font-mono-num font-semibold text-[#C86D51] hover:underline whitespace-nowrap">
+          Custom Lumber Cut &rarr;
+        </a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {
+          lumberPlans.map((plan) => (
+            <a
+              href={plan.href}
+              class="group rounded-[10px] border border-[#DDD7CC] bg-white p-5 hover:border-[#1E3A2F] transition-colors flex flex-col justify-between gap-4"
+            >
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="rounded-[6px] bg-[#EFECE4] px-2.5 py-0.5 text-[11.5px] font-mono-num font-semibold text-[#1E3A2F]">
+                    {plan.sizeLabel}
+                  </span>
+                  <span class="text-[11.5px] font-mono-num text-[#5A645E]">
+                    {plan.categoryLabel}
+                  </span>
+                </div>
+                <h3 class="mt-3 font-[family-name:var(--font-display)] text-[19px] font-semibold text-[#1C2520] group-hover:text-[#1E3A2F]">
+                  {plan.h1}
+                </h3>
+                <p class="mt-1.5 text-[14px] leading-relaxed text-[#5A645E]">
+                  {plan.subtitle}
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-1.5 pt-3 border-t border-[#ECE7DC]">
+                {getSummaryChips(plan).map((chip) => (
+                  <span class="rounded-[6px] border border-[#DDD7CC] bg-[#FAF9F5] px-2 py-0.5 text-[11.5px] font-mono-num text-[#1C2520]">
+                    {chip}
+                  </span>
+                ))}
+              </div>
+            </a>
+          ))
+        }
+      </div>
+    </section>
+
+    <!-- Soil Mix Plans -->
+    <section id="soil-plans" class="space-y-4">
+      <div class="flex items-baseline justify-between gap-4 border-b border-[#DDD7CC] pb-2">
+        <h2 class="font-[family-name:var(--font-display)] text-[22px] font-medium text-[#1E3A2F]">
+          Soil Volume &amp; Mel&apos;s Mix Blueprints
+        </h2>
+        <a href="/soil-mix/" class="text-[13px] font-mono-num font-semibold text-[#C86D51] hover:underline whitespace-nowrap">
+          Custom Soil Calc &rarr;
+        </a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {
+          soilPlans.map((plan) => (
+            <a
+              href={plan.href}
+              class="group rounded-[10px] border border-[#DDD7CC] bg-white p-5 hover:border-[#1E3A2F] transition-colors flex flex-col justify-between gap-4"
+            >
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="rounded-[6px] bg-[#EFECE4] px-2.5 py-0.5 text-[11.5px] font-mono-num font-semibold text-[#1E3A2F]">
+                    {plan.sizeLabel}
+                  </span>
+                  <span class="text-[11.5px] font-mono-num text-[#5A645E]">
+                    {plan.categoryLabel}
+                  </span>
+                </div>
+                <h3 class="mt-3 font-[family-name:var(--font-display)] text-[19px] font-semibold text-[#1C2520] group-hover:text-[#1E3A2F]">
+                  {plan.h1}
+                </h3>
+                <p class="mt-1.5 text-[14px] leading-relaxed text-[#5A645E]">
+                  {plan.subtitle}
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-1.5 pt-3 border-t border-[#ECE7DC]">
+                {getSummaryChips(plan).map((chip) => (
+                  <span class="rounded-[6px] border border-[#DDD7CC] bg-[#FAF9F5] px-2 py-0.5 text-[11.5px] font-mono-num text-[#1C2520]">
+                    {chip}
+                  </span>
+                ))}
+              </div>
+            </a>
+          ))
+        }
+      </div>
+    </section>
+  </div>
+</BaseLayout>

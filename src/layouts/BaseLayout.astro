@@ -114,7 +114,7 @@ const jsonLdPayload = jsonLd ? JSON.stringify(jsonLd) : null;
           </a>
 
           <!-- Desktop Tool Matrix Tabs -->
-          <nav aria-label="Primary Tool Navigation" class="hidden lg:flex items-center h-16 gap-6">
+          <nav aria-label="Primary Tool Navigation" class="hidden lg:flex items-center h-16 gap-5">
             {
               TOOL_ROUTES.map((route) => {
                 const isActive =
@@ -147,6 +147,36 @@ const jsonLdPayload = jsonLd ? JSON.stringify(jsonLd) : null;
                   </a>
                 );
               })
+            }
+            {
+              (() => {
+                const plansActive = currentPath.startsWith('/plans/');
+                return (
+                  <a
+                    href="/plans/"
+                    aria-current={plansActive ? 'page' : undefined}
+                    class={`relative inline-flex items-center gap-2 h-full text-[13.5px] font-medium whitespace-nowrap transition-colors ${
+                      plansActive
+                        ? 'text-[#1C2520] font-semibold'
+                        : 'text-[#5A645E] hover:text-[#1C2520]'
+                    }`}
+                  >
+                    {plansActive && (
+                      <span
+                        class="w-2 h-2 rounded-full bg-[#C86D51] shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>Size Plans</span>
+                    {plansActive && (
+                      <span
+                        class="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#1E3A2F]"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </a>
+                );
+              })()
             }
           </nav>
 
@@ -182,6 +212,27 @@ const jsonLdPayload = jsonLd ? JSON.stringify(jsonLd) : null;
                 </a>
               );
             })
+          }
+          {
+            (() => {
+              const plansActive = currentPath.startsWith('/plans/');
+              return (
+                <a
+                  href="/plans/"
+                  aria-current={plansActive ? 'page' : undefined}
+                  class={`inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap shrink-0 py-0.5 border-b-2 transition-colors ${
+                    plansActive
+                      ? 'border-[#1E3A2F] text-[#1C2520] font-semibold'
+                      : 'border-transparent text-[#5A645E] hover:text-[#1C2520]'
+                  }`}
+                >
+                  {plansActive && (
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#C86D51]" aria-hidden="true" />
+                  )}
+                  <span>Size Plans</span>
+                </a>
+              );
+            })()
           }
         </nav>
       </div>
@@ -219,6 +270,11 @@ const jsonLdPayload = jsonLd ? JSON.stringify(jsonLd) : null;
                   </li>
                 ))
               }
+              <li>
+                <a href="/plans/" class="hover:text-[#1E3A2F] transition-colors">
+                  Size Plans
+                </a>
+              </li>
             </ul>
           </div>
 

@@ -28,10 +28,19 @@ function sliderStyle(value: number, min: number, max: number): CSSProperties {
   return { '--slider-pct': `${Math.max(0, Math.min(100, pct))}%` } as CSSProperties;
 }
 
-export default function LumberCutWorkbench() {
+export interface LumberCutWorkbenchProps {
+  initialInput?: Partial<LumberCutInput>;
+  headingTag?: 'h1' | 'h2';
+}
+
+export default function LumberCutWorkbench({
+  initialInput,
+  headingTag = 'h1',
+}: LumberCutWorkbenchProps = {}) {
   const [unit] = useUnitSystem();
-  const [input, setInput] = useState<LumberCutInput>(DEFAULT_INPUT);
+  const [input, setInput] = useState<LumberCutInput>(() => ({ ...DEFAULT_INPUT, ...initialInput }));
   const [copied, setCopied] = useState(false);
+  const HeadingTag = headingTag;
 
   const result = useMemo(() => calculateLumberCut(input), [input]);
 
@@ -294,10 +303,10 @@ export default function LumberCutWorkbench() {
         <div className="print-blueprint-wrapper rounded-[10px] border border-[#DDD7CC] bg-white overflow-hidden">
           <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD7CC] bg-[#FAF9F5] px-5 py-3.5">
             <div>
-              <h1 className="font-[family-name:var(--font-display)] text-[19px] sm:text-[21px] font-semibold leading-tight tracking-[-0.015em] text-[#1E3A2F]">
+              <HeadingTag className="font-[family-name:var(--font-display)] text-[19px] sm:text-[21px] font-semibold leading-tight tracking-[-0.015em] text-[#1E3A2F]">
                 Raised Bed Lumber Cut List &amp; Nesting ({input.widthFt}&apos; &times;{' '}
                 {input.lengthFt}&apos;)
-              </h1>
+              </HeadingTag>
               <p className="mt-0.5 text-[12.5px] text-[#5A645E] font-mono-num">
                 {input.tiers}&times; {input.boardProfile.toUpperCase()} &mdash;{' '}
                 {result.stockBoards.length} Stock Boards @ {input.stockLengthFt}&apos; &bull;{' '}

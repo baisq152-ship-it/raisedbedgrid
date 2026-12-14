@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { PLANS_HUB_META, PRESET_PLANS } from '../data/preset-plans';
 import { STATIC_ROUTES, TOOL_ROUTES } from '../data/routes';
 
 export const GET: APIRoute = ({ site }) => {
@@ -8,6 +9,16 @@ export const GET: APIRoute = ({ site }) => {
       loc: `${baseUrl}${route.href}`,
       lastmod: route.lastmod,
       priority: route.href === '/' ? '1.0' : '0.8',
+    })),
+    {
+      loc: `${baseUrl}${PLANS_HUB_META.href}`,
+      lastmod: PLANS_HUB_META.lastmod,
+      priority: '0.8',
+    },
+    ...PRESET_PLANS.map((plan) => ({
+      loc: `${baseUrl}${plan.href}`,
+      lastmod: plan.lastmod,
+      priority: '0.7',
     })),
     ...STATIC_ROUTES.map((route) => ({
       loc: `${baseUrl}${route.href}`,

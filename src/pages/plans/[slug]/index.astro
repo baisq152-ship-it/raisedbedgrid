@@ -1,0 +1,305 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import DripGridPlanner from '../../../components/DripGridPlanner';
+import LumberCutWorkbench from '../../../components/LumberCutWorkbench';
+import SoilMixWorkbench from '../../../components/SoilMixWorkbench';
+import { calculateDripGrid } from '../../../core/drip-grid';
+import { calculateLumberCut } from '../../../core/lumber-cut';
+import { calculateSoilMix } from '../../../core/soil-mix';
+import { PRESET_PLANS, getPresetPlanBySlug, type PresetPlan } from '../../../data/preset-plans';
+import { SITE_URL } from '../../../data/site';
+
+export function getStaticPaths() {
+  return PRESET_PLANS.map((plan) => ({
+    params: { slug: plan.slug },
+    props: { plan },
+  }));
+}
+
+interface Props {
+  plan: PresetPlan;
+}
+
+const { plan } = Astro.props;
+
+function computeHeroSpecs(p: PresetPlan): string[] {
+  if (p.toolType === 'drip-grid') {
+    const r = calculateDripGrid(p.initialInput);
+    return [
+      `${p.initialInput.widthFt}' × ${p.initialInput.lengthFt}' × ${p.initialInput.heightIn}"`,
+      `${r.rowCount} Lateral Rows`,
+      `${r.totalEmitters} Emitters (${r.totalFlowGph.toFixed(1)} GPH)`,
+      `${r.wettingCoveragePct}% Wetted Coverage`,
+    ];
+  }
+  if (p.toolType === 'lumber-cut') {
+    const r = calculateLumberCut(p.initialInput);
+    return [
+      `${p.initialInput.widthFt}' × ${p.initialInput.lengthFt}' × ${r.finishedHeightIn}"`,
+      `${r.stockBoards.length} Boards @ ${p.initialInput.stockLengthFt}'`,
+      `${p.initialInput.tiers}× ${p.initialInput.boardProfile.toUpperCase()}`,
+      `${r.materialEfficiencyPct}% Material Yield`,
+    ];
+  }
+  const r = calculateSoilMix(p.initialInput);
+  return [
+    `${p.initialInput.widthFt}' × ${p.initialInput.lengthFt}' × ${p.initialInput.heightIn}"`,
+    `${r.totalWithSettlingCuFt.toFixed(1)} cu ft (${r.totalCubicYards} yd³)`,
+    `${r.retailBagCount} Bags @ ${p.initialInput.bagSizeCuFt} cu ft`,
+    `${r.saturatedWetWeightLbs} lbs Wet Weight`,
+  ];
+}
+
+const heroSpecs = computeHeroSpecs(plan);
+const relatedPlans = plan.relatedSlugs
+  .map((s) => getPresetPlanBySlug(s))
+  .filter((p): p is PresetPlan => Boolean(p));
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+      { '@type': 'ListItem', position: 2, name: 'Size Plans', item: `${SITE_URL}/plans/` },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: `${plan.sizeLabel} ${plan.categoryLabel}`,
+        item: `${SITE_URL}${plan.href}`,
+      },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: plan.h1,
+    url: `${SITE_URL}${plan.href}`,
+    image: `${SITE_URL}/og-default.png`,
+    applicationCategory: 'UtilityApplication',
+    operatingSystem: 'Any',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    description: plan.description,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: plan.faqs.map((faq) => ({
+      '@type': 'Question',
+      name: faq.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: faq.answer,
+      },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title={plan.title}
+  description={plan.description}
+  canonicalPath={plan.href}
+  jsonLd={jsonLd}
+>
+  <div class="space-y-6">
+    <!-- Breadcrumb -->
+    <nav
+      aria-label="Breadcrumb"
+      class="no-print flex flex-wrap items-center gap-2 text-[12.5px] font-mono-num text-[#5A645E]"
+    >
+      <a href="/" class="hover:text-[#1E3A2F] transition-colors">Home</a>
+      <span aria-hidden="true">/</span>
+      <a href="/plans/" class="hover:text-[#1E3A2F] transition-colors">Size Plans</a>
+      <span aria-hidden="true">/</span>
+      <span class="text-[#1C2520] font-semibold">{plan.sizeLabel} {plan.categoryLabel}</span>
+    </nav>
+
+    <!-- Compact Preset Hero Strip -->
+    <section class="no-print rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] px-5 py-5 sm:px-6">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-[6px] bg-[#1E3A2F] px-2.5 py-0.5 text-[11px] font-mono-num font-semibold uppercase tracking-[0.05em] text-white">
+              {plan.sizeLabel} Blueprint
+            </span>
+            <span class="text-[12px] font-mono-num text-[#5A645E]">{plan.categoryLabel}</span>
+          </div>
+          <h1 class="font-[family-name:var(--font-display)] text-[24px] sm:text-[28px] font-semibold leading-tight tracking-[-0.02em] text-[#1E3A2F]">
+            {plan.h1}
+          </h1>
+          <p class="text-[14.5px] leading-relaxed text-[#38423C] max-w-[74ch]">
+            {plan.subtitle}
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2 shrink-0 lg:max-w-[380px] lg:justify-end">
+          {
+            heroSpecs.map((spec) => (
+              <span class="rounded-[7px] border border-[#DDD7CC] bg-white px-2.5 py-1 text-[12px] font-mono-num font-medium text-[#1C2520]">
+                {spec}
+              </span>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Pre-Calibrated Workbench (H2 inside card so page keeps 1 H1) -->
+    {
+      plan.toolType === 'drip-grid' && (
+        <DripGridPlanner
+          client:load
+          initialInput={plan.initialInput}
+          headingTag="h2"
+          syncUrl={false}
+        />
+      )
+    }
+    {
+      plan.toolType === 'lumber-cut' && (
+        <LumberCutWorkbench client:load initialInput={plan.initialInput} headingTag="h2" />
+      )
+    }
+    {
+      plan.toolType === 'soil-mix' && (
+        <SoilMixWorkbench client:load initialInput={plan.initialInput} headingTag="h2" />
+      )
+    }
+
+    <!-- Dimension-Specific Deep Dive Content -->
+    <article class="no-print mt-10 space-y-8 border-t border-[#DDD7CC] pt-8">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Engineering Notes -->
+        <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+          <h2 class="font-[family-name:var(--font-display)] text-[21px] font-medium text-[#1C2520]">
+            {plan.engineeringNotes.heading}
+          </h2>
+          <p class="mt-2.5 text-[14.5px] leading-relaxed text-[#38423C]">
+            {plan.engineeringNotes.intro}
+          </p>
+          <ul class="mt-4 space-y-3 text-[14.5px] leading-relaxed text-[#38423C]">
+            {
+              plan.engineeringNotes.bullets.map((b) => (
+                <li class="rounded-[8px] border border-[#DDD7CC] bg-white p-3.5">
+                  <div class="font-semibold text-[#1E3A2F]">{b.label}</div>
+                  <p class="mt-1 text-[14px] text-[#4A5D54]">{b.detail}</p>
+                </li>
+              ))
+            }
+          </ul>
+        </section>
+
+        <!-- Common Pitfalls -->
+        <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+          <h2 class="font-[family-name:var(--font-display)] text-[21px] font-medium text-[#1C2520]">
+            {plan.pitfalls.heading}
+          </h2>
+          <ul class="mt-4 space-y-3 text-[14.5px] leading-relaxed text-[#38423C]">
+            {
+              plan.pitfalls.items.map((item, idx) => (
+                <li class="rounded-[8px] border border-[#DDD7CC] bg-white p-3.5">
+                  <div class="flex items-start gap-2.5">
+                    <span class="font-mono-num text-[12px] font-semibold text-[#C86D51] mt-0.5">
+                      0{idx + 1}
+                    </span>
+                    <div>
+                      <div class="font-semibold text-[#1C2520]">{item.title}</div>
+                      <p class="mt-1 text-[14px] text-[#4A5D54]">{item.fix}</p>
+                    </div>
+                  </div>
+                </li>
+              ))
+            }
+          </ul>
+        </section>
+      </div>
+
+      <!-- Structured Specification / Planting Guide -->
+      <section class="rounded-[10px] border border-[#DDD7CC] bg-white p-6">
+        <h2 class="font-[family-name:var(--font-display)] text-[21px] font-medium text-[#1C2520]">
+          {plan.cropOrBuildGuide.heading}
+        </h2>
+        <p class="mt-1.5 text-[14.5px] text-[#5A645E]">{plan.cropOrBuildGuide.summary}</p>
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full text-left border-collapse text-[14px]">
+            <thead>
+              <tr class="border-b border-[#DDD7CC] text-[12px] font-mono-num uppercase tracking-[0.04em] text-[#5A645E]">
+                <th class="py-2.5 pr-4">{plan.cropOrBuildGuide.col1Label}</th>
+                <th class="py-2.5 pr-4">{plan.cropOrBuildGuide.col2Label}</th>
+                <th class="py-2.5">{plan.cropOrBuildGuide.col3Label}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#ECE7DC]">
+              {
+                plan.cropOrBuildGuide.rows.map((row) => (
+                  <tr>
+                    <td class="py-3 pr-4 font-medium text-[#1C2520] whitespace-nowrap">
+                      {row.zone}
+                    </td>
+                    <td class="py-3 pr-4 font-mono-num text-[13px] font-semibold text-[#1E3A2F] whitespace-nowrap">
+                      {row.spec}
+                    </td>
+                    <td class="py-3 text-[#38423C]">{row.note}</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Dimension-Specific FAQs -->
+      <section class="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-6">
+        <h2 class="font-[family-name:var(--font-display)] text-[21px] font-medium text-[#1C2520]">
+          Frequently Asked Questions — {plan.sizeLabel} {plan.categoryLabel}
+        </h2>
+        <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+          {
+            plan.faqs.map((faq) => (
+              <div class="rounded-[8px] border border-[#DDD7CC] bg-white p-4">
+                <h3 class="text-[15px] font-semibold text-[#1E3A2F]">{faq.question}</h3>
+                <p class="mt-1.5 text-[14px] leading-relaxed text-[#38423C]">{faq.answer}</p>
+              </div>
+            ))
+          }
+        </div>
+      </section>
+
+      <!-- Cross-Link Related Blueprints -->
+      <section class="rounded-[10px] border border-[#DDD7CC] bg-white p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="font-[family-name:var(--font-display)] text-[20px] font-medium text-[#1C2520]">
+            Related Raised Bed Blueprints
+          </h2>
+          <div class="flex items-center gap-4 text-[13px] font-mono-num">
+            <a href={plan.parentToolHref} class="text-[#C86D51] font-semibold hover:underline">
+              {plan.parentToolLabel} &rarr;
+            </a>
+            <a href="/plans/" class="text-[#1E3A2F] font-semibold hover:underline">
+              All Size Plans &rarr;
+            </a>
+          </div>
+        </div>
+        <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {
+            relatedPlans.map((rel) => (
+              <a
+                href={rel.href}
+                class="rounded-[8px] border border-[#DDD7CC] bg-[#FAF9F5] p-3.5 hover:border-[#1E3A2F] transition-colors"
+              >
+                <div class="flex items-center justify-between text-[11px] font-mono-num text-[#5A645E]">
+                  <span class="font-semibold text-[#1E3A2F]">{rel.sizeLabel}</span>
+                  <span>{rel.categoryLabel}</span>
+                </div>
+                <div class="mt-1.5 text-[14px] font-semibold text-[#1C2520] leading-snug">
+                  {rel.h1}
+                </div>
+              </a>
+            ))
+          }
+        </div>
+      </section>
+    </article>
+  </div>
+</BaseLayout>

@@ -34,10 +34,19 @@ function sliderStyle(value: number, min: number, max: number): CSSProperties {
   return { '--slider-pct': `${Math.max(0, Math.min(100, pct))}%` } as CSSProperties;
 }
 
-export default function SoilMixWorkbench() {
+export interface SoilMixWorkbenchProps {
+  initialInput?: Partial<SoilMixInput>;
+  headingTag?: 'h1' | 'h2';
+}
+
+export default function SoilMixWorkbench({
+  initialInput,
+  headingTag = 'h1',
+}: SoilMixWorkbenchProps = {}) {
   const [unit] = useUnitSystem();
-  const [input, setInput] = useState<SoilMixInput>(DEFAULT_INPUT);
+  const [input, setInput] = useState<SoilMixInput>(() => ({ ...DEFAULT_INPUT, ...initialInput }));
   const [copied, setCopied] = useState(false);
+  const HeadingTag = headingTag;
 
   const result = useMemo(() => calculateSoilMix(input), [input]);
 
@@ -320,10 +329,10 @@ export default function SoilMixWorkbench() {
         <div className="print-blueprint-wrapper rounded-[10px] border border-[#DDD7CC] bg-white overflow-hidden">
           <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD7CC] bg-[#FAF9F5] px-5 py-3.5">
             <div>
-              <h1 className="font-[family-name:var(--font-display)] text-[19px] sm:text-[21px] font-semibold leading-tight tracking-[-0.015em] text-[#1E3A2F]">
+              <HeadingTag className="font-[family-name:var(--font-display)] text-[19px] sm:text-[21px] font-semibold leading-tight tracking-[-0.015em] text-[#1E3A2F]">
                 Raised Bed Soil Volume &amp; Mel&apos;s Mix ({input.bedCount}&times;{' '}
                 {input.widthFt}&apos; &times; {input.lengthFt}&apos;)
-              </h1>
+              </HeadingTag>
               <p className="mt-0.5 text-[12.5px] text-[#5A645E] font-mono-num">
                 {formatVolumeSoil(result.totalWithSettlingCuFt, unit)} ({result.totalCubicYards}{' '}
                 yd&sup3;) &mdash; {result.retailBagCount} Bags @ {input.bagSizeCuFt} cu ft
