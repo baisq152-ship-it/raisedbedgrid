@@ -25,12 +25,18 @@ const { plan } = Astro.props;
 function computeHeroSpecs(p: PresetPlan): string[] {
   if (p.toolType === 'drip-grid') {
     const r = calculateDripGrid(p.initialInput);
-    return [
+    const base = [
       `${p.initialInput.widthFt}' × ${p.initialInput.lengthFt}' × ${p.initialInput.heightIn}"`,
       `${r.rowCount} Lateral Rows`,
       `${r.totalEmitters} Emitters (${r.totalFlowGph.toFixed(1)} GPH)`,
       `${r.wettingCoveragePct}% Wetted Coverage`,
     ];
+    if (r.walkwayWidthFt !== null) {
+      base[1] = `${r.walkwayWidthFt}' Walkway • ${r.armWidthFt}' Arms`;
+    } else if (r.bedShape === 'l-shape') {
+      base[1] = `L-Shape • ${r.armWidthFt}' Arms`;
+    }
+    return base;
   }
   if (p.toolType === 'lumber-cut') {
     const r = calculateLumberCut(p.initialInput);

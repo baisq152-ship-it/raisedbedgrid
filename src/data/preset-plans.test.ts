@@ -5,16 +5,16 @@ import { calculateSoilMix } from '../core/soil-mix';
 import { PLANS_HUB_META, PRESET_PLANS, getPresetPlanBySlug } from './preset-plans';
 
 describe('preset-plans catalog', () => {
-  it('contains 8 unique, valid golden-size plans with clean SEO bounds', () => {
-    expect(PRESET_PLANS).toHaveLength(8);
+  it('contains 10 unique, valid golden-size plans with clean SEO bounds', () => {
+    expect(PRESET_PLANS).toHaveLength(10);
 
     const slugs = new Set(PRESET_PLANS.map((p) => p.slug));
     const titles = new Set(PRESET_PLANS.map((p) => p.title));
     const descriptions = new Set(PRESET_PLANS.map((p) => p.description));
 
-    expect(slugs.size).toBe(8);
-    expect(titles.size).toBe(8);
-    expect(descriptions.size).toBe(8);
+    expect(slugs.size).toBe(10);
+    expect(titles.size).toBe(10);
+    expect(descriptions.size).toBe(10);
 
     expect(PLANS_HUB_META.lastmod).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -82,5 +82,18 @@ describe('preset-plans catalog', () => {
     );
     expect(soil4x4.totalWithSettlingCuFt).toBeGreaterThan(10);
     expect(soil4x4.retailBagCount).toBeGreaterThan(7);
+
+    const lShape = calculateDripGrid(
+      (getPresetPlanBySlug('l-shaped-drip-irrigation') as Extract<(typeof PRESET_PLANS)[number], { toolType: 'drip-grid' }>).initialInput
+    );
+    expect(lShape.bedShape).toBe('l-shape');
+    expect(lShape.wettingCoveragePct).toBeGreaterThanOrEqual(95);
+
+    const uShape = calculateDripGrid(
+      (getPresetPlanBySlug('u-shaped-drip-irrigation') as Extract<(typeof PRESET_PLANS)[number], { toolType: 'drip-grid' }>).initialInput
+    );
+    expect(uShape.bedShape).toBe('u-shape');
+    expect(uShape.walkwayWidthFt).toBe(3);
+    expect(uShape.wettingCoveragePct).toBeGreaterThanOrEqual(95);
   });
 });

@@ -61,7 +61,7 @@ export const PLANS_HUB_META = {
   href: '/plans/',
   title: 'Raised Garden Bed Blueprint Plans by Size | RaisedBedGrid',
   description:
-    'Free printable raised garden bed drip irrigation, cedar lumber cut list, and soil volume blueprints for 4x8, 4x4, 3x6, and 2x8 beds.',
+    'Free printable raised garden bed drip irrigation, L-shaped, U-shaped, cedar lumber cut list, and soil volume blueprints.',
   lastmod: '2026-12-14',
 } as const;
 
@@ -980,6 +980,232 @@ export const PRESET_PLANS: PresetPlan[] = [
       },
     ],
     relatedSlugs: ['4x4-lumber-cut-list', '4x4-drip-irrigation', '4x8-soil-calculator'],
+  },
+  {
+    slug: 'l-shaped-drip-irrigation',
+    href: '/plans/l-shaped-drip-irrigation/',
+    toolType: 'drip-grid',
+    sizeLabel: '8×8 L-Shape',
+    categoryLabel: 'Drip Irrigation',
+    parentToolHref: '/',
+    parentToolLabel: 'Open Full Drip Grid Planner',
+    title: 'L-Shaped Raised Bed Drip Irrigation Plan | RaisedBedGrid',
+    description:
+      'Printable 8x8 L-shaped corner raised bed drip irrigation blueprint (3 ft arm width) with top 1/2" backbone, vertical laterals, and BOM.',
+    h1: 'L-Shaped Raised Bed Drip Irrigation Layout Blueprint',
+    subtitle:
+      'An 8×8 ft corner L-shaped bed with 3 ft planting arms uses a straight top 1/2" poly backbone feeding vertical 1/4" laterals with zero kinked corners.',
+    lastmod: '2026-12-14',
+    initialInput: {
+      bedShape: 'l-shape',
+      lengthFt: 8,
+      widthFt: 8,
+      armWidthFt: 3,
+      heightIn: 12,
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    },
+    engineeringNotes: {
+      heading: 'Why L-Shaped Beds Route Mainline Along the Top Back Wall',
+      intro:
+        'Bending 1/4" drip tubing around an interior 90-degree corner kinks the tube and starves downstream emitters. Running a single straight 1/2" poly header along the 8 ft back wall lets every 1/4" lateral drop straight down cleanly.',
+      bullets: [
+        {
+          label: '3-Foot Ergonomic Corner Reach',
+          detail:
+            'Keeping both arms at 3 ft wide lets you weed, trellis, and harvest from the inside courtyard without ever stepping onto wet soil.',
+        },
+        {
+          label: 'Asymmetric Wing Lengths, Uniform GPH',
+          detail:
+            'Left-wing laterals drop the full 8 ft leg while right-wing laterals drop 3 ft; because all emitters are 0.5 GPH, every square foot gets identical precipitation.',
+        },
+        {
+          label: 'Single-Supply Entry',
+          detail:
+            'One 25 PSI pressure regulator and 200-mesh filter at the top-left corner feeds both wings simultaneously.',
+        },
+      ],
+    },
+    pitfalls: {
+      heading: 'L-Shaped Drip Irrigation Mistakes',
+      items: [
+        {
+          title: 'Trying to bend 1/4" emitter line 90 degrees at the inner corner',
+          fix: '1/4" tubing kinks permanently in summer sun. Always drop straight parallel laterals off a 1/2" poly header.',
+        },
+        {
+          title: 'Making L-shape arms 4 ft wide when backed against a fence',
+          fix: 'If the outer walls sit against a fence, limit arm width to 2.5–3 ft so you can still reach the back corner.',
+        },
+        {
+          title: 'Over-watering the shorter 3 ft wing with a separate uncalibrated valve',
+          fix: 'Keep both wings on the same manifold and 12-inch emitter spacing so flow per square foot stays balanced.',
+        },
+      ],
+    },
+    cropOrBuildGuide: {
+      heading: 'L-Shaped Corner Bed Planting & Drip Zones',
+      summary:
+        'Organize tall trellised crops along the outer fence walls and quick-harvest greens along the open courtyard edge.',
+      col1Label: 'Bed Wing',
+      col2Label: 'Lateral Spec',
+      col3Label: 'Best Crop Strategy',
+      rows: [
+        {
+          zone: 'Corner Hub (3×3 Junction)',
+          spec: '0.5 GPH @ 12" Grid',
+          note: 'Indeterminate tomatoes or pole beans on a corner cattle-panel trellis.',
+        },
+        {
+          zone: 'Top Crossbar (5×3 Right Arm)',
+          spec: '3 ft Vertical Laterals',
+          note: 'Sweet peppers, bush beans, and eggplants along the sunny back edge.',
+        },
+        {
+          zone: 'Left Vertical Wing (3×5 Leg)',
+          spec: '8 ft Full Laterals',
+          note: 'Salad greens, carrots, radishes, and culinary herbs within arm reach.',
+        },
+      ],
+    },
+    faqs: [
+      {
+        question: 'How do you run drip irrigation in an L-shaped raised bed?',
+        answer:
+          'Run a single 1/2" poly mainline along the straight back wall, then tee off straight 1/4" emitter lines down both the full-length leg and the shorter crossbar wing—no 90-degree 1/4" bends required.',
+      },
+      {
+        question: 'What is the ideal arm width for an L-shaped raised garden bed?',
+        answer:
+          'Three feet (36 inches) is ideal if the bed sits against a fence or wall, while 4 feet works if you can walk around both the inside and outside edges.',
+      },
+      {
+        question: 'How much soil does an 8×8 L-shaped bed (3 ft arms, 12 in tall) hold?',
+        answer:
+          'Subtracting 1.5-inch cedar walls, the interior planting area is roughly 35.6 sq ft (~35.6 cu ft or 1.32 cubic yards at 12 inches deep).',
+      },
+      {
+        question: 'Will different lateral lengths in an L-shaped bed cause uneven watering?',
+        answer:
+          'No. As long as each 1/4" lateral stays under 30 ft and 30 GPH at 25 PSI, every 0.5 GPH emitter outputs the same rate regardless of whether the branch is 3 ft or 8 ft long.',
+      },
+    ],
+    relatedSlugs: ['u-shaped-drip-irrigation', '4x8-drip-irrigation', '3x6-drip-irrigation'],
+  },
+  {
+    slug: 'u-shaped-drip-irrigation',
+    href: '/plans/u-shaped-drip-irrigation/',
+    toolType: 'drip-grid',
+    sizeLabel: '8×8 U-Shape',
+    categoryLabel: 'Drip Irrigation',
+    parentToolHref: '/',
+    parentToolLabel: 'Open Full Drip Grid Planner',
+    title: 'U-Shaped Raised Bed Drip Irrigation Plan | RaisedBedGrid',
+    description:
+      'Printable 8x8 U-shaped keyhole raised bed drip blueprint (2.5 ft arms, 3 ft center walkway) with 1/2" backbone, straight laterals, and BOM.',
+    h1: 'U-Shaped Raised Bed Drip Irrigation Layout Blueprint',
+    subtitle:
+      'An 8×8 ft wraparound U-shaped bed with 2.5 ft planting arms leaves a full 3 ft center walkway while watering all three wings from one 1/2" backbone.',
+    lastmod: '2026-12-14',
+    initialInput: {
+      bedShape: 'u-shape',
+      lengthFt: 8,
+      widthFt: 8,
+      armWidthFt: 2.5,
+      heightIn: 12,
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    },
+    engineeringNotes: {
+      heading: 'Keyhole Ergonomics & 3-Wing Hydraulic Routing',
+      intro:
+        'U-shaped raised beds maximize planting area inside a compact backyard while letting you stand in the center courtyard and reach all three beds without bending across 4 feet of soil.',
+      bullets: [
+        {
+          label: '3-Foot Wheelbarrow Walkway',
+          detail:
+            'With 2.5 ft left and right arms inside an 8 ft span, the center courtyard stays a full 36 inches wide—room for a standard wheelbarrow or garden stool.',
+        },
+        {
+          label: 'Zero Crossing Tubes Over Walkway',
+          detail:
+            'Placing the 1/2" poly mainline along the continuous top crossbar feeds the left wing, center bridge, and right wing without tripping hazards across the walkway.',
+        },
+        {
+          label: 'Balanced 25 PSI Pressure',
+          detail:
+            'Every 1/4" lateral is at most 8 ft long, keeping branch flow under 4.0 GPH so left and right wings water evenly.',
+        },
+      ],
+    },
+    pitfalls: {
+      heading: 'U-Shaped Raised Bed Mistakes to Avoid',
+      items: [
+        {
+          title: 'Making the center walkway narrower than 24 inches',
+          fix: 'RaisedBedGrid automatically caps arm width so your center walkway stays at least 2 ft (3 ft recommended for wheelbarrows).',
+        },
+        {
+          title: 'Routing 1/2" poly tubing across the open walkway entrance',
+          fix: 'Always feed the U-shape from the top continuous crossbar so the courtyard entrance remains completely trip-free.',
+        },
+        {
+          title: 'Forgetting inner-corner emitter clearance',
+          fix: 'Keep lateral columns clear of the inner 1.5" cedar walls by using 12-inch spacing centered inside each arm.',
+        },
+      ],
+    },
+    cropOrBuildGuide: {
+      heading: 'U-Shaped Three-Wing Crop Zoning',
+      summary:
+        'Use the top crossbar for tall trellised crops so they never shade the left and right courtyard arms.',
+      col1Label: 'U-Shape Wing',
+      col2Label: 'Dimensions',
+      col3Label: 'Recommended Crop Role',
+      rows: [
+        {
+          zone: 'Top Back Crossbar',
+          spec: '8\' × 2.5\' (North)',
+          note: 'Tall tomatoes, pole beans, and cucumbers on a rear arch trellis.',
+        },
+        {
+          zone: 'Left Courtyard Arm',
+          spec: '2.5\' × 5.5\' (West)',
+          note: 'Peppers, bush beans, eggplant, and brassicas.',
+        },
+        {
+          zone: 'Right Courtyard Arm',
+          spec: '2.5\' × 5.5\' (East)',
+          note: 'Cut-and-come-again greens, root crops, and pollinator herbs.',
+        },
+      ],
+    },
+    faqs: [
+      {
+        question: 'How wide should the walkway be in a U-shaped raised garden bed?',
+        answer:
+          'Plan for 3 feet (36 inches) if you use a wheelbarrow or kneeling bench, and never go below 2 feet (24 inches) or harvesting becomes cramped.',
+      },
+      {
+        question: 'How do you irrigate all three sides of a U-shaped bed cleanly?',
+        answer:
+          'Run one continuous 1/2" poly mainline along the top crossbar wall, then drop straight 1/4" emitter laterals down the left arm, center bridge, and right arm.',
+      },
+      {
+        question: 'What arm width works best for a U-shaped bed?',
+        answer:
+          'Two to 2.5 feet is ideal when the outside walls sit near a fence; 3 feet works well when you can also walk around the exterior.',
+      },
+      {
+        question: 'How many emitters and GPH does an 8×8 U-shaped bed use?',
+        answer:
+          'With 2.5 ft arms at 12-inch loam spacing, the three wings hold roughly 42 emitters (~21 GPH total at 0.5 GPH each)—easily powered by a single hose-bib timer.',
+      },
+    ],
+    relatedSlugs: ['l-shaped-drip-irrigation', '4x8-drip-irrigation', '4x4-drip-irrigation'],
   },
 ];
 

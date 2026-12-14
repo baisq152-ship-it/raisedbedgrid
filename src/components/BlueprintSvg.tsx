@@ -24,12 +24,20 @@ const BAY_H = 382;
 export default function BlueprintSvg({ result, unit }: BlueprintSvgProps) {
   const {
     input,
+    bedShape,
+    armWidthFt,
+    walkwayWidthFt,
     externalLengthIn,
     externalWidthIn,
     interiorLengthIn,
     interiorWidthIn,
     wallThicknessIn,
     soilSpreadRadiusIn,
+    outerPolygonIn,
+    interiorPolygonIn,
+    manifoldLineIn,
+    supplyEntryIn,
+    laterals,
     rowCount,
     rowYPositions,
     emitterXPositions,
@@ -37,6 +45,8 @@ export default function BlueprintSvg({ result, unit }: BlueprintSvgProps) {
     drySpots,
     wettingCoveragePct,
   } = result;
+
+  const isCustomShape = bedShape === 'l-shape' || bedShape === 'u-shape';
 
   // Proportional scale fitting any bed aspect ratio cleanly inside the drafting bay
   const pxPerIn = Math.min(BAY_W / externalLengthIn, BAY_H / externalWidthIn);
@@ -46,6 +56,13 @@ export default function BlueprintSvg({ result, unit }: BlueprintSvgProps) {
   const bedX = BAY_X + (BAY_W - bedPxW) / 2;
   const bedY = BAY_Y + (BAY_H - bedPxH) / 2;
 
+  const ox = (xIn: number) => bedX + xIn * pxPerIn;
+  const oy = (yIn: number) => bedY + yIn * pxPerIn;
+  const polyPath = (pts: [number, number][]) =>
+    pts.map(([x, y], idx) => `${idx === 0 ? 'M' : 'L'} ${ox(x).toFixed(2)} ${oy(y).toFixed(2)}`).join(' ') + ' Z';
+  const outerPathD = polyPath(outerPolygonIn);
+  const interiorPathD = polyPath(interiorPolygonIn);
+
   // Render crisp visible timber frame thickness (proportional with a legible minimum)
   const wallPx = Math.max(10, Math.min(18, wallThicknessIn * pxPerIn * 1.45));
   const soilX = bedX + wallPx;
@@ -53,10 +70,12 @@ export default function BlueprintSvg({ result, unit }: BlueprintSvgProps) {
   const soilW = Math.max(20, bedPxW - 2 * wallPx);
   const soilH = Math.max(20, bedPxH - 2 * wallPx);
 
-  const sx = (inX: number) => soilX + (inX / interiorLengthIn) * soilW;
-  const sy = (inY: number) => soilY + (inY / interiorWidthIn) * soilH;
-  const rx = soilSpreadRadiusIn * (soilW / interiorLengthIn);
-  const ry = soilSpreadRadiusIn * (soilH / interiorWidthIn);
+  const sx = (inX: number) =>
+    isCustomShape ? ox(wallThicknessIn + inX) : soilX + (inX / interiorLengthIn) * soilW;
+  const sy = (inY: number) =>
+    isCustomShape ? oy(wallThicknessIn + inY) : soilY + (inY / interiorWidthIn) * soilH;
+  const rx = isCustomShape ? soilSpreadRadiusIn * pxPerIn : soilSpreadRadiusIn * (soilW / interiorLengthIn);
+  const ry = isCustomShape ? soilSpreadRadiusIn * pxPerIn : soilSpreadRadiusIn * (soilH / interiorWidthIn);
   const wettingRadiusPx = (rx + ry) / 2;
 
   // Manifold & supply geometry inside interior soil box
@@ -149,7 +168,11 @@ export default function BlueprintSvg({ result, unit }: BlueprintSvgProps) {
 
         {/* Clip wetting circles & dry spots cleanly inside interior soil wall */}
         <clipPath id="soil-interior-clip">
-          <rect x={soilX} y={soilY} width={soilW} height={soilH} />
+          {isCustomShape ? (
+            <path d={interiorPathD} />
+          ) : (
+            <rect x={soilX} y={soilY} width={soilW} height={soilH} />
+          )}
         </clipPath>
       </defs>
 
@@ -260,7 +283,11 @@ export default function BlueprintSvg({ result, unit }: BlueprintSvgProps) {
       </g>
 
       {/* Soil Interior Surface */}
-      <rect x={soilX} y={soilY} width={soilW} height={soilH} fill="#FCFBF8" />
+      {isCustomShape ? (
+        <path d={interiorPathD} fill="#FCFBF8" />
+      ) : (
+        <rect x={soilX} y={soilY} width={soilW} height={soilH} fill="#FCFBF8" />
+      )}
 
       {/* Clipped Wetting Overlap Heatmap & Dry-Spot Indicators */}
       <g clipPath="url(#soil-interior-clip)">
@@ -291,220 +318,442 @@ export default function BlueprintSvg({ result, unit }: BlueprintSvgProps) {
         ))}
       </g>
 
-      {/* 4-Piece Mitered Cedar Timber Frame */}
-      <g stroke="#96744D" strokeWidth="1.15" strokeLinejoin="round">
-        {/* Top timber */}
-        <polygon
-          points={`${bedX},${bedY} ${bedX + bedPxW},${bedY} ${soilX + soilW},${soilY} ${soilX},${soilY}`}
-          fill="url(#cedar-h)"
-        />
-        {/* Bottom timber */}
-        <polygon
-          points={`${soilX},${soilY + soilH} ${soilX + soilW},${soilY + soilH} ${bedX + bedPxW},${bedY + bedPxH} ${bedX},${bedY + bedPxH}`}
-          fill="url(#cedar-h)"
-        />
-        {/* Left timber */}
-        <polygon
-          points={`${bedX},${bedY} ${soilX},${soilY} ${soilX},${soilY + soilH} ${bedX},${bedY + bedPxH}`}
-          fill="url(#cedar-v)"
-        />
-        {/* Right timber */}
-        <polygon
-          points={`${soilX + soilW},${soilY} ${bedX + bedPxW},${bedY} ${bedX + bedPxW},${bedY + bedPxH} ${soilX + soilW},${soilY + soilH}`}
-          fill="url(#cedar-v)"
-        />
-        {/* Subtle timber grain lines */}
-        <line
-          x1={bedX + wallPx * 0.6}
-          y1={bedY + wallPx * 0.45}
-          x2={bedX + bedPxW - wallPx * 0.6}
-          y2={bedY + wallPx * 0.45}
-          stroke="#B58E5E"
-          strokeWidth="0.6"
-          opacity="0.55"
-        />
-        <line
-          x1={bedX + wallPx * 0.6}
-          y1={bedY + bedPxH - wallPx * 0.45}
-          x2={bedX + bedPxW - wallPx * 0.6}
-          y2={bedY + bedPxH - wallPx * 0.45}
-          stroke="#B58E5E"
-          strokeWidth="0.6"
-          opacity="0.55"
-        />
-      </g>
+      {/* Mitered Cedar Timber Frame */}
+      {isCustomShape ? (
+        <g stroke="#96744D" strokeWidth="1.2" strokeLinejoin="round">
+          <path d={`${outerPathD} ${interiorPathD}`} fillRule="evenodd" fill="url(#cedar-h)" />
+          {outerPolygonIn.map(([x, y], idx) => {
+            const [ix, iy] = interiorPolygonIn[idx] ?? [x, y];
+            return (
+              <line
+                key={`miter-${idx}`}
+                x1={ox(x)}
+                y1={oy(y)}
+                x2={ox(ix)}
+                y2={oy(iy)}
+                stroke="#96744D"
+                strokeWidth="0.95"
+                opacity="0.7"
+              />
+            );
+          })}
+        </g>
+      ) : (
+        <g stroke="#96744D" strokeWidth="1.15" strokeLinejoin="round">
+          {/* Top timber */}
+          <polygon
+            points={`${bedX},${bedY} ${bedX + bedPxW},${bedY} ${soilX + soilW},${soilY} ${soilX},${soilY}`}
+            fill="url(#cedar-h)"
+          />
+          {/* Bottom timber */}
+          <polygon
+            points={`${soilX},${soilY + soilH} ${soilX + soilW},${soilY + soilH} ${bedX + bedPxW},${bedY + bedPxH} ${bedX},${bedY + bedPxH}`}
+            fill="url(#cedar-h)"
+          />
+          {/* Left timber */}
+          <polygon
+            points={`${bedX},${bedY} ${soilX},${soilY} ${soilX},${soilY + soilH} ${bedX},${bedY + bedPxH}`}
+            fill="url(#cedar-v)"
+          />
+          {/* Right timber */}
+          <polygon
+            points={`${soilX + soilW},${soilY} ${bedX + bedPxW},${bedY} ${bedX + bedPxW},${bedY + bedPxH} ${soilX + soilW},${soilY + soilH}`}
+            fill="url(#cedar-v)"
+          />
+          {/* Subtle timber grain lines */}
+          <line
+            x1={bedX + wallPx * 0.6}
+            y1={bedY + wallPx * 0.45}
+            x2={bedX + bedPxW - wallPx * 0.6}
+            y2={bedY + wallPx * 0.45}
+            stroke="#B58E5E"
+            strokeWidth="0.6"
+            opacity="0.55"
+          />
+          <line
+            x1={bedX + wallPx * 0.6}
+            y1={bedY + bedPxH - wallPx * 0.45}
+            x2={bedX + bedPxW - wallPx * 0.6}
+            y2={bedY + bedPxH - wallPx * 0.45}
+            stroke="#B58E5E"
+            strokeWidth="0.6"
+            opacity="0.55"
+          />
+        </g>
+      )}
+
+      {/* Shape Arm / Walkway Internal Dimensions for L & U Shapes */}
+      {isCustomShape && (
+        <g className="font-mono-num" fill="#1C2520" stroke="#5A645E" strokeWidth="0.9">
+          {bedShape === 'l-shape' && (
+            <>
+              <text
+                x={ox(armWidthFt * 12 + (externalLengthIn - armWidthFt * 12) * 0.5)}
+                y={oy(armWidthFt * 12 + (externalWidthIn - armWidthFt * 12) * 0.45)}
+                textAnchor="middle"
+                stroke="none"
+                fill="#5A645E"
+                fontSize="12"
+                fontWeight="500"
+              >
+                Arm Width: {formatDimensionFeetInches(armWidthFt, unit)}
+              </text>
+            </>
+          )}
+          {bedShape === 'u-shape' && walkwayWidthFt !== null && (
+            <>
+              {(() => {
+                const wx1 = ox(armWidthFt * 12);
+                const wx2 = ox(externalLengthIn - armWidthFt * 12);
+                const wy = oy(armWidthFt * 12 + (externalWidthIn - armWidthFt * 12) * 0.52);
+                return (
+                  <g>
+                    <line x1={wx1 + 4} y1={wy} x2={wx2 - 4} y2={wy} stroke="#7B827C" />
+                    <line x1={wx1 + 4} y1={wy - 5} x2={wx1 + 4} y2={wy + 5} stroke="#7B827C" />
+                    <line x1={wx2 - 4} y1={wy - 5} x2={wx2 - 4} y2={wy + 5} stroke="#7B827C" />
+                    <text
+                      x={(wx1 + wx2) / 2}
+                      y={wy - 9}
+                      textAnchor="middle"
+                      stroke="none"
+                      fill="#1E3A2F"
+                      fontSize="11.5"
+                      fontWeight="600"
+                    >
+                      Walkway: {formatDimensionFeetInches(walkwayWidthFt, unit)}
+                    </text>
+                    <text
+                      x={(wx1 + wx2) / 2}
+                      y={wy + 16}
+                      textAnchor="middle"
+                      stroke="none"
+                      fill="#5A645E"
+                      fontSize="11"
+                    >
+                      Arm: {formatDimensionFeetInches(armWidthFt, unit)}
+                    </text>
+                  </g>
+                );
+              })()}
+            </>
+          )}
+        </g>
+      )}
 
       {/* Water Supply Pipe Entering Left Wall + Regulator Callout */}
-      <g>
-        <line
-          x1={supplyStartX}
-          y1={midY}
-          x2={manifoldX}
-          y2={midY}
-          stroke="#1E3A2F"
-          strokeWidth="4"
-          strokeLinecap="round"
-        />
-        <rect
-          x={supplyStartX - 3}
-          y={midY - 5}
-          width="8"
-          height="10"
-          rx="1.5"
-          fill="#3E6151"
-          stroke="#1E3A2F"
-          strokeWidth="1"
-        />
-        <text
-          x={supplyStartX - 10}
-          y={midY - 5}
-          textAnchor="end"
-          fill="#1C2520"
-          fontSize="12"
-          fontWeight="600"
-        >
-          Water Supply
-        </text>
-        <text
-          x={supplyStartX - 10}
-          y={midY + 12}
-          textAnchor="end"
-          fill="#5A645E"
-          fontSize="11.5"
-          className="font-mono-num"
-        >
-          {regulatorLabel}
-        </text>
-      </g>
-
-      {/* 1/2" Poly Manifold Header */}
-      <g>
-        <line
-          x1={manifoldX}
-          y1={Math.min(firstRowY, midY)}
-          x2={manifoldX}
-          y2={Math.max(lastRowY, midY)}
-          stroke="#1E3A2F"
-          strokeWidth="4.2"
-          strokeLinecap="round"
-        />
-        {/* Supply Tee */}
-        <rect
-          x={manifoldX - 4}
-          y={midY - 4}
-          width="8"
-          height="8"
-          rx="1.5"
-          fill="#4A6E5D"
-          stroke="#1E3A2F"
-          strokeWidth="1"
-        />
-      </g>
-
-      {/* 1/4" Drip Lateral Rows, Barbed Tees, End Plugs & Emitter Nodes */}
-      {rowYPositions.map((rowYIn, rIdx) => {
-        const yPx = sy(rowYIn);
+      {(() => {
+        const supplyY = isCustomShape ? oy(supplyEntryIn.yIn) : midY;
+        const headerTargetX = isCustomShape ? ox(manifoldLineIn.x1In) : manifoldX;
         return (
-          <g key={`row-${rIdx}`}>
-            {/* 1/4" Lateral Tube */}
+          <g>
             <line
-              x1={manifoldX}
-              y1={yPx}
-              x2={lateralEndX}
-              y2={yPx}
+              x1={supplyStartX}
+              y1={supplyY}
+              x2={headerTargetX}
+              y2={supplyY}
               stroke="#1E3A2F"
-              strokeWidth="2.4"
+              strokeWidth="4"
               strokeLinecap="round"
             />
-            {/* Barbed Manifold Connector */}
             <rect
-              x={manifoldX - 3}
-              y={yPx - 3.5}
-              width="7"
-              height="7"
+              x={supplyStartX - 3}
+              y={supplyY - 5}
+              width="8"
+              height="10"
               rx="1.5"
-              fill="#4E7A65"
+              fill="#3E6151"
               stroke="#1E3A2F"
               strokeWidth="1"
             />
-            {/* End Plug */}
-            <rect
-              x={lateralEndX - 2}
-              y={yPx - 3}
-              width="5"
-              height="6"
-              rx="1"
-              fill="#1E3A2F"
-            />
-            {/* Inline Emitters */}
-            {emitterXPositions.map((exIn, cIdx) => (
-              <circle
-                key={`em-${rIdx}-${cIdx}`}
-                cx={sx(exIn)}
-                cy={yPx}
-                r="4.2"
-                fill="#5E8B75"
-                stroke="#1E3A2F"
-                strokeWidth="1.35"
-              />
-            ))}
+            <text
+              x={supplyStartX - 10}
+              y={supplyY - 5}
+              textAnchor="end"
+              fill="#1C2520"
+              fontSize="12"
+              fontWeight="600"
+            >
+              Water Supply
+            </text>
+            <text
+              x={supplyStartX - 10}
+              y={supplyY + 12}
+              textAnchor="end"
+              fill="#5A645E"
+              fontSize="11.5"
+              className="font-mono-num"
+            >
+              {regulatorLabel}
+            </text>
           </g>
         );
-      })}
+      })()}
+
+      {/* 1/2" Poly Manifold Header */}
+      {isCustomShape ? (
+        <g>
+          <line
+            x1={ox(manifoldLineIn.x1In)}
+            y1={oy(manifoldLineIn.y1In)}
+            x2={ox(manifoldLineIn.x2In)}
+            y2={oy(manifoldLineIn.y2In)}
+            stroke="#1E3A2F"
+            strokeWidth="4.2"
+            strokeLinecap="round"
+          />
+          <rect
+            x={ox(manifoldLineIn.x1In) - 4}
+            y={oy(manifoldLineIn.y1In) - 4}
+            width="8"
+            height="8"
+            rx="1.5"
+            fill="#4A6E5D"
+            stroke="#1E3A2F"
+            strokeWidth="1"
+          />
+        </g>
+      ) : (
+        <g>
+          <line
+            x1={manifoldX}
+            y1={Math.min(firstRowY, midY)}
+            x2={manifoldX}
+            y2={Math.max(lastRowY, midY)}
+            stroke="#1E3A2F"
+            strokeWidth="4.2"
+            strokeLinecap="round"
+          />
+          {/* Supply Tee */}
+          <rect
+            x={manifoldX - 4}
+            y={midY - 4}
+            width="8"
+            height="8"
+            rx="1.5"
+            fill="#4A6E5D"
+            stroke="#1E3A2F"
+            strokeWidth="1"
+          />
+        </g>
+      )}
+
+      {/* 1/4" Drip Lateral Rows, Barbed Tees, End Plugs & Emitter Nodes */}
+      {isCustomShape
+        ? laterals.map((lat) => {
+            const xPx = ox(lat.x1In);
+            const y1Px = oy(lat.y1In);
+            const y2Px = oy(lat.y2In);
+            return (
+              <g key={lat.id}>
+                <line
+                  x1={xPx}
+                  y1={y1Px}
+                  x2={xPx}
+                  y2={y2Px}
+                  stroke="#1E3A2F"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                />
+                <rect
+                  x={xPx - 3.5}
+                  y={y1Px - 3.5}
+                  width="7"
+                  height="7"
+                  rx="1.5"
+                  fill="#4E7A65"
+                  stroke="#1E3A2F"
+                  strokeWidth="1"
+                />
+                <rect
+                  x={xPx - 3}
+                  y={y2Px - 2}
+                  width="6"
+                  height="5"
+                  rx="1"
+                  fill="#1E3A2F"
+                />
+                {lat.emitters.map((em, eIdx) => (
+                  <circle
+                    key={`${lat.id}-em-${eIdx}`}
+                    cx={ox(em.xIn)}
+                    cy={oy(em.yIn)}
+                    r="4.2"
+                    fill="#5E8B75"
+                    stroke="#1E3A2F"
+                    strokeWidth="1.35"
+                  />
+                ))}
+              </g>
+            );
+          })
+        : rowYPositions.map((rowYIn, rIdx) => {
+            const yPx = sy(rowYIn);
+            return (
+              <g key={`row-${rIdx}`}>
+                {/* 1/4" Lateral Tube */}
+                <line
+                  x1={manifoldX}
+                  y1={yPx}
+                  x2={lateralEndX}
+                  y2={yPx}
+                  stroke="#1E3A2F"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                />
+                {/* Barbed Manifold Connector */}
+                <rect
+                  x={manifoldX - 3}
+                  y={yPx - 3.5}
+                  width="7"
+                  height="7"
+                  rx="1.5"
+                  fill="#4E7A65"
+                  stroke="#1E3A2F"
+                  strokeWidth="1"
+                />
+                {/* End Plug */}
+                <rect
+                  x={lateralEndX - 2}
+                  y={yPx - 3}
+                  width="5"
+                  height="6"
+                  rx="1"
+                  fill="#1E3A2F"
+                />
+                {/* Inline Emitters */}
+                {emitterXPositions.map((exIn, cIdx) => (
+                  <circle
+                    key={`em-${rIdx}-${cIdx}`}
+                    cx={sx(exIn)}
+                    cy={yPx}
+                    r="4.2"
+                    fill="#5E8B75"
+                    stroke="#1E3A2F"
+                    strokeWidth="1.35"
+                  />
+                ))}
+              </g>
+            );
+          })}
 
       {/* Right-Side Architectural Leader Lines & Callouts */}
-      <g fill="#1C2520" fontSize="12.5" fontWeight="500">
-        {/* 1. Manifold Callout */}
-        <polyline
-          points={`${manifoldX},${firstRowY} ${manifoldX + 18},${calloutY1} ${calloutTargetX - 6},${calloutY1}`}
-          fill="none"
-          stroke="#49544E"
-          strokeWidth="0.95"
-          opacity="0.7"
-        />
-        <text x={calloutTargetX} y={calloutY1 + 4} className="font-mono-num">
-          {manifoldLabel}
-        </text>
+      {isCustomShape ? (
+        <g fill="#1C2520" fontSize="12.5" fontWeight="500">
+          {(() => {
+            const lastLat = laterals[laterals.length - 1];
+            const firstEm = lastLat?.emitters[0];
+            const cy1 = bedY + 24;
+            const cy2 = bedY + 64;
+            const cy3 = bedY + 104;
+            const cy4 = bedShape === 'u-shape' ? bedY + bedPxH - 22 : bedY + 144;
+            return (
+              <>
+                <line
+                  x1={ox(manifoldLineIn.x2In)}
+                  y1={oy(manifoldLineIn.y2In)}
+                  x2={calloutTargetX - 6}
+                  y2={cy1}
+                  stroke="#49544E"
+                  strokeWidth="0.95"
+                  opacity="0.7"
+                />
+                <text x={calloutTargetX} y={cy1 + 4} className="font-mono-num">
+                  {manifoldLabel}
+                </text>
 
-        {/* 2. Lateral Drip Line Callout */}
-        <line
-          x1={lateralEndX - 4}
-          y1={rowCount > 1 ? sy(rowYPositions[1]) : firstRowY}
-          x2={calloutTargetX - 6}
-          y2={calloutY2}
-          stroke="#49544E"
-          strokeWidth="0.95"
-        />
-        <text x={calloutTargetX} y={calloutY2 + 4} className="font-mono-num">
-          {lateralLabel}
-        </text>
+                <line
+                  x1={lastLat ? ox(lastLat.x2In) : ox(externalLengthIn - 6)}
+                  y1={lastLat ? oy(lastLat.y2In) : bedY + 40}
+                  x2={calloutTargetX - 6}
+                  y2={cy2}
+                  stroke="#49544E"
+                  strokeWidth="0.95"
+                />
+                <text x={calloutTargetX} y={cy2 + 4} className="font-mono-num">
+                  {lateralLabel}
+                </text>
 
-        {/* 3. Inline Emitter Callout */}
-        <line
-          x1={lastEmitterX}
-          y1={rowCount > 2 ? sy(rowYPositions[2]) : firstRowY}
-          x2={calloutTargetX - 6}
-          y2={calloutY3}
-          stroke="#49544E"
-          strokeWidth="0.95"
-        />
-        <text x={calloutTargetX} y={calloutY3 + 4} className="font-mono-num">
-          {flowLabel} Inline Emitter
-        </text>
+                <line
+                  x1={firstEm ? ox(firstEm.xIn) : ox(externalLengthIn - 8)}
+                  y1={firstEm ? oy(firstEm.yIn) : bedY + 60}
+                  x2={calloutTargetX - 6}
+                  y2={cy3}
+                  stroke="#49544E"
+                  strokeWidth="0.95"
+                />
+                <text x={calloutTargetX} y={cy3 + 4} className="font-mono-num">
+                  {flowLabel} Inline Emitter
+                </text>
 
-        {/* 4. Cedar Timber Frame Callout */}
-        <line
-          x1={bedX + bedPxW - wallPx * 0.4}
-          y1={bedY + bedPxH - wallPx * 0.5}
-          x2={calloutTargetX - 6}
-          y2={calloutY4}
-          stroke="#49544E"
-          strokeWidth="0.95"
-        />
-        <text x={calloutTargetX} y={calloutY4 + 4} className="font-mono-num">
-          {lumberLabel}
-        </text>
-      </g>
+                <line
+                  x1={bedX + bedPxW - 4}
+                  y1={bedShape === 'u-shape' ? bedY + bedPxH - 10 : oy(armWidthFt * 12) - 4}
+                  x2={calloutTargetX - 6}
+                  y2={cy4}
+                  stroke="#49544E"
+                  strokeWidth="0.95"
+                />
+                <text x={calloutTargetX} y={cy4 + 4} className="font-mono-num">
+                  {lumberLabel}
+                </text>
+              </>
+            );
+          })()}
+        </g>
+      ) : (
+        <g fill="#1C2520" fontSize="12.5" fontWeight="500">
+          {/* 1. Manifold Callout */}
+          <polyline
+            points={`${manifoldX},${firstRowY} ${manifoldX + 18},${calloutY1} ${calloutTargetX - 6},${calloutY1}`}
+            fill="none"
+            stroke="#49544E"
+            strokeWidth="0.95"
+            opacity="0.7"
+          />
+          <text x={calloutTargetX} y={calloutY1 + 4} className="font-mono-num">
+            {manifoldLabel}
+          </text>
+
+          {/* 2. Lateral Drip Line Callout */}
+          <line
+            x1={lateralEndX - 4}
+            y1={rowCount > 1 ? sy(rowYPositions[1]) : firstRowY}
+            x2={calloutTargetX - 6}
+            y2={calloutY2}
+            stroke="#49544E"
+            strokeWidth="0.95"
+          />
+          <text x={calloutTargetX} y={calloutY2 + 4} className="font-mono-num">
+            {lateralLabel}
+          </text>
+
+          {/* 3. Inline Emitter Callout */}
+          <line
+            x1={lastEmitterX}
+            y1={rowCount > 2 ? sy(rowYPositions[2]) : firstRowY}
+            x2={calloutTargetX - 6}
+            y2={calloutY3}
+            stroke="#49544E"
+            strokeWidth="0.95"
+          />
+          <text x={calloutTargetX} y={calloutY3 + 4} className="font-mono-num">
+            {flowLabel} Inline Emitter
+          </text>
+
+          {/* 4. Cedar Timber Frame Callout */}
+          <line
+            x1={bedX + bedPxW - wallPx * 0.4}
+            y1={bedY + bedPxH - wallPx * 0.5}
+            x2={calloutTargetX - 6}
+            y2={calloutY4}
+            stroke="#49544E"
+            strokeWidth="0.95"
+          />
+          <text x={calloutTargetX} y={calloutY4 + 4} className="font-mono-num">
+            {lumberLabel}
+          </text>
+        </g>
+      )}
 
       {/* Bottom Centered Legend Box */}
       {(() => {

@@ -15,16 +15,36 @@ import {
   formatTubingLength,
 } from './units';
 
+export type BedShape = 'rectangle' | 'l-shape' | 'u-shape';
 export type EmitterSpacingIn = 6 | 9 | 12 | 18;
 export type EmitterFlowGph = 0.5 | 1.0;
 
 export interface DripGridInput {
+  bedShape?: BedShape;
   lengthFt: number;
   widthFt: number;
+  armWidthFt?: number;
   heightIn: number;
   soilType: SoilType;
   emitterSpacingIn: EmitterSpacingIn;
   emitterFlowGph: EmitterFlowGph;
+}
+
+export interface LineSegmentIn {
+  x1In: number;
+  y1In: number;
+  x2In: number;
+  y2In: number;
+}
+
+export interface DripLateralLine {
+  id: string;
+  x1In: number;
+  y1In: number;
+  x2In: number;
+  y2In: number;
+  lengthFt: number;
+  emitters: { xIn: number; yIn: number }[];
 }
 
 export interface EmitterPoint {
@@ -67,6 +87,9 @@ export interface BomLineItem {
 
 export interface DripGridResult {
   input: DripGridInput;
+  bedShape: BedShape;
+  armWidthFt: number;
+  walkwayWidthFt: number | null;
   wallThicknessIn: number;
   externalLengthIn: number;
   externalWidthIn: number;
@@ -76,6 +99,11 @@ export interface DripGridResult {
   soilVolumeCuFt: number;
   soilSpreadDiameterIn: number;
   soilSpreadRadiusIn: number;
+  outerPolygonIn: [number, number][];
+  interiorPolygonIn: [number, number][];
+  manifoldLineIn: LineSegmentIn;
+  supplyEntryIn: { xIn: number; yIn: number };
+  laterals: DripLateralLine[];
   rowCount: number;
   emittersPerRow: number;
   totalEmitters: number;
@@ -127,9 +155,50 @@ function getRecommendedSpacing(soilType: SoilType): EmitterSpacingIn {
 }
 
 export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
+  const bedShape: BedShape =
+    rawInput.bedShape === 'l-shape' || rawInput.bedShape === 'u-shape'
+      ? rawInput.bedShape
+      : 'rectangle';
+
+  const lengthFt =
+    bedShape === 'u-shape'
+      ? clamp(rawInput.lengthFt, 6, 24)
+      : bedShape === 'l-shape'
+        ? clamp(rawInput.lengthFt, 4, 24)
+        : clamp(rawInput.lengthFt, 2, 32);
+
+  const widthFt =
+    bedShape === 'rectangle'
+      ? clamp(rawInput.widthFt, 1.5, 10)
+      : clamp(rawInput.widthFt, 4, 16);
+
+  const armWidthFt =
+    bedShape === 'l-shape'
+      ? Number(
+          clamp(
+            rawInput.armWidthFt ?? 3,
+            1.5,
+            Math.max(1.5, Math.min(4.5, lengthFt - 2, widthFt - 2))
+          ).toFixed(2)
+        )
+      : bedShape === 'u-shape'
+        ? Number(
+            clamp(
+              rawInput.armWidthFt ?? 2.5,
+              1.5,
+              Math.max(1.5, Math.min(4, (lengthFt - 2) / 2, widthFt - 2))
+            ).toFixed(2)
+          )
+        : widthFt;
+
+  const walkwayWidthFt =
+    bedShape === 'u-shape' ? Number((lengthFt - 2 * armWidthFt).toFixed(2)) : null;
+
   const input: DripGridInput = {
-    lengthFt: clamp(rawInput.lengthFt, 2, 32),
-    widthFt: clamp(rawInput.widthFt, 1.5, 10),
+    bedShape,
+    lengthFt,
+    widthFt,
+    armWidthFt,
     heightIn: clamp(rawInput.heightIn, 6, 36),
     soilType: rawInput.soilType in SOIL_SPECS ? rawInput.soilType : 'loam',
     emitterSpacingIn: ([6, 9, 12, 18].includes(rawInput.emitterSpacingIn)
@@ -141,45 +210,286 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
   const wallThicknessIn = DEFAULT_WALL_THICKNESS_IN;
   const externalLengthIn = Number((input.lengthFt * 12).toFixed(2));
   const externalWidthIn = Number((input.widthFt * 12).toFixed(2));
+  const armWidthIn = Number((armWidthFt * 12).toFixed(2));
   const interiorLengthIn = Math.max(6, Number((externalLengthIn - 2 * wallThicknessIn).toFixed(2)));
   const interiorWidthIn = Math.max(6, Number((externalWidthIn - 2 * wallThicknessIn).toFixed(2)));
-
-  const interiorAreaSqFt = Number(((interiorLengthIn * interiorWidthIn) / 144).toFixed(2));
-  const soilVolumeCuFt = Number((interiorAreaSqFt * (input.heightIn / 12)).toFixed(1));
 
   const soilSpec = SOIL_SPECS[input.soilType];
   const soilSpreadDiameterIn = soilSpec.wettingDiameterIn;
   const soilSpreadRadiusIn = soilSpec.wettingRadiusIn;
-
   const spacing = input.emitterSpacingIn;
   const minInset = Math.min(3.5, spacing * 0.25);
 
-  const rowCount = Math.max(1, Math.floor((interiorWidthIn - 2 * minInset) / spacing) + 1);
-  const emittersPerRow = Math.max(1, Math.floor((interiorLengthIn - 2 * minInset) / spacing) + 1);
-  const totalEmitters = rowCount * emittersPerRow;
-
-  const rowYPositions = buildCenteredPositions(interiorWidthIn, rowCount, spacing);
-  const emitterXPositions = buildCenteredPositions(interiorLengthIn, emittersPerRow, spacing);
-
+  let interiorAreaSqFt = 0;
+  let outerPolygonIn: [number, number][] = [];
+  let interiorPolygonIn: [number, number][] = [];
+  let manifoldLineIn: LineSegmentIn = { x1In: 0, y1In: 0, x2In: 0, y2In: 0 };
+  let supplyEntryIn = { xIn: 0, yIn: 0 };
+  let laterals: DripLateralLine[] = [];
+  let rowYPositions: number[] = [];
+  let emitterXPositions: number[] = [];
   const emitters: EmitterPoint[] = [];
-  for (let r = 0; r < rowCount; r += 1) {
-    for (let c = 0; c < emittersPerRow; c += 1) {
-      emitters.push({
-        rowIndex: r,
-        colIndex: c,
-        xIn: emitterXPositions[c],
-        yIn: rowYPositions[r],
-      });
+  let rowCount = 0;
+  let emittersPerRow = 0;
+  let totalEmitters = 0;
+  let lateralRunLengthFt = 0;
+  let flowPerLateralGph = 0;
+  let isInsideOuterSoil: (xOuterIn: number, yOuterIn: number) => boolean;
+
+  if (bedShape === 'rectangle') {
+    const t = wallThicknessIn;
+    interiorAreaSqFt = Number(((interiorLengthIn * interiorWidthIn) / 144).toFixed(2));
+    outerPolygonIn = [
+      [0, 0],
+      [externalLengthIn, 0],
+      [externalLengthIn, externalWidthIn],
+      [0, externalWidthIn],
+    ];
+    interiorPolygonIn = [
+      [t, t],
+      [externalLengthIn - t, t],
+      [externalLengthIn - t, externalWidthIn - t],
+      [t, externalWidthIn - t],
+    ];
+    isInsideOuterSoil = (x, y) =>
+      x >= t && x <= externalLengthIn - t && y >= t && y <= externalWidthIn - t;
+
+    rowCount = Math.max(1, Math.floor((interiorWidthIn - 2 * minInset) / spacing) + 1);
+    emittersPerRow = Math.max(1, Math.floor((interiorLengthIn - 2 * minInset) / spacing) + 1);
+    totalEmitters = rowCount * emittersPerRow;
+
+    rowYPositions = buildCenteredPositions(interiorWidthIn, rowCount, spacing);
+    emitterXPositions = buildCenteredPositions(interiorLengthIn, emittersPerRow, spacing);
+
+    for (let r = 0; r < rowCount; r += 1) {
+      for (let c = 0; c < emittersPerRow; c += 1) {
+        emitters.push({
+          rowIndex: r,
+          colIndex: c,
+          xIn: emitterXPositions[c],
+          yIn: rowYPositions[r],
+        });
+      }
     }
+
+    const firstEmitterX = emitterXPositions[0] ?? interiorLengthIn * 0.1;
+    const lastEmitterX = emitterXPositions[emitterXPositions.length - 1] ?? interiorLengthIn * 0.9;
+    const manifoldXOuter = t + Math.max(2, firstEmitterX - 3);
+    const firstRowYOuter = t + (rowYPositions[0] ?? interiorWidthIn / 2);
+    const lastRowYOuter = t + (rowYPositions[rowYPositions.length - 1] ?? interiorWidthIn / 2);
+    const midYOuter = externalWidthIn / 2;
+
+    manifoldLineIn = {
+      x1In: manifoldXOuter,
+      y1In: Math.min(firstRowYOuter, midYOuter),
+      x2In: manifoldXOuter,
+      y2In: Math.max(lastRowYOuter, midYOuter),
+    };
+    supplyEntryIn = { xIn: 0, yIn: midYOuter };
+
+    laterals = rowYPositions.map((rowYIn, rIdx) => {
+      const yOuter = t + rowYIn;
+      const xEndOuter = Math.min(externalLengthIn - t - 1.5, t + lastEmitterX + 3);
+      return {
+        id: `lat-${rIdx}`,
+        x1In: manifoldXOuter,
+        y1In: yOuter,
+        x2In: xEndOuter,
+        y2In: yOuter,
+        lengthFt: Number((interiorLengthIn / 12).toFixed(2)),
+        emitters: emitterXPositions.map((exIn) => ({ xIn: t + exIn, yIn: yOuter })),
+      };
+    });
+
+    lateralRunLengthFt = Number((interiorLengthIn / 12).toFixed(2));
+    flowPerLateralGph = Number((emittersPerRow * input.emitterFlowGph).toFixed(2));
+  } else if (bedShape === 'l-shape') {
+    const t = wallThicknessIn;
+    const L = externalLengthIn;
+    const W = externalWidthIn;
+    const A = armWidthIn;
+
+    outerPolygonIn = [
+      [0, 0],
+      [L, 0],
+      [L, A],
+      [A, A],
+      [A, W],
+      [0, W],
+    ];
+    interiorPolygonIn = [
+      [t, t],
+      [L - t, t],
+      [L - t, A - t],
+      [A - t, A - t],
+      [A - t, W - t],
+      [t, W - t],
+    ];
+
+    const areaSqIn = (L - 2 * t) * (A - 2 * t) + (A - 2 * t) * (W - A);
+    interiorAreaSqFt = Number((areaSqIn / 144).toFixed(2));
+
+    isInsideOuterSoil = (x, y) =>
+      (x >= t && x <= L - t && y >= t && y <= A - t) ||
+      (x >= t && x <= A - t && y >= A - t && y <= W - t);
+
+    const colCount = Math.max(2, Math.floor((interiorLengthIn - 2 * minInset) / spacing) + 1);
+    const colPositionsSoil = buildCenteredPositions(interiorLengthIn, colCount, spacing);
+    emitterXPositions = colPositionsSoil;
+
+    const topManifoldYOuter = t + 2.5;
+    laterals = colPositionsSoil.map((colSoilX, cIdx) => {
+      const xOuter = t + colSoilX;
+      const inFullLeg = xOuter <= A - t - 1.5;
+      const wingSpanIn = inFullLeg ? W - 2 * t : A - 2 * t;
+      const emCount = Math.max(1, Math.floor((wingSpanIn - 2 * minInset) / spacing) + 1);
+      const yOffsets = buildCenteredPositions(wingSpanIn, emCount, spacing);
+      const wingEmitters = yOffsets.map((ySoil) => ({
+        xIn: xOuter,
+        yIn: Number((t + ySoil).toFixed(2)),
+      }));
+      const lastEmY = wingEmitters[wingEmitters.length - 1]?.yIn ?? t + wingSpanIn - 2;
+      const yEndOuter = Math.min(t + wingSpanIn - 1.5, lastEmY + 2.5);
+
+      wingEmitters.forEach((em, rIdx) => {
+        emitters.push({
+          rowIndex: cIdx,
+          colIndex: rIdx,
+          xIn: Number((em.xIn - t).toFixed(2)),
+          yIn: Number((em.yIn - t).toFixed(2)),
+        });
+      });
+
+      return {
+        id: `lat-${cIdx}`,
+        x1In: xOuter,
+        y1In: topManifoldYOuter,
+        x2In: xOuter,
+        y2In: yEndOuter,
+        lengthFt: Number((wingSpanIn / 12).toFixed(2)),
+        emitters: wingEmitters,
+      };
+    });
+
+    const firstColX = laterals[0]?.x1In ?? t + 4;
+    const lastColX = laterals[laterals.length - 1]?.x1In ?? L - t - 4;
+    manifoldLineIn = {
+      x1In: Math.min(t + 2.5, firstColX),
+      y1In: topManifoldYOuter,
+      x2In: lastColX,
+      y2In: topManifoldYOuter,
+    };
+    supplyEntryIn = { xIn: 0, yIn: topManifoldYOuter };
+
+    rowCount = laterals.length;
+    totalEmitters = emitters.length;
+    emittersPerRow = Math.max(...laterals.map((l) => l.emitters.length));
+    rowYPositions = laterals[0]?.emitters.map((e) => Number((e.yIn - t).toFixed(2))) ?? [];
+    lateralRunLengthFt = Number(Math.max(...laterals.map((l) => l.lengthFt)).toFixed(2));
+    flowPerLateralGph = Number((emittersPerRow * input.emitterFlowGph).toFixed(2));
+  } else {
+    // u-shape: Top crossbar + Left vertical leg + Right vertical leg
+    const t = wallThicknessIn;
+    const L = externalLengthIn;
+    const W = externalWidthIn;
+    const A = armWidthIn;
+
+    outerPolygonIn = [
+      [0, 0],
+      [L, 0],
+      [L, W],
+      [L - A, W],
+      [L - A, A],
+      [A, A],
+      [A, W],
+      [0, W],
+    ];
+    interiorPolygonIn = [
+      [t, t],
+      [L - t, t],
+      [L - t, W - t],
+      [L - A + t, W - t],
+      [L - A + t, A - t],
+      [A - t, A - t],
+      [A - t, W - t],
+      [t, W - t],
+    ];
+
+    const areaSqIn = (L - 2 * t) * (A - 2 * t) + 2 * (A - 2 * t) * (W - A);
+    interiorAreaSqFt = Number((areaSqIn / 144).toFixed(2));
+
+    isInsideOuterSoil = (x, y) =>
+      (x >= t && x <= L - t && y >= t && y <= A - t) ||
+      (x >= t && x <= A - t && y >= A - t && y <= W - t) ||
+      (x >= L - A + t && x <= L - t && y >= A - t && y <= W - t);
+
+    const colCount = Math.max(3, Math.floor((interiorLengthIn - 2 * minInset) / spacing) + 1);
+    const colPositionsSoil = buildCenteredPositions(interiorLengthIn, colCount, spacing);
+    emitterXPositions = colPositionsSoil;
+
+    const topManifoldYOuter = t + 2.5;
+    laterals = colPositionsSoil.map((colSoilX, cIdx) => {
+      const xOuter = t + colSoilX;
+      const inLeftLeg = xOuter <= A - t - 1.25;
+      const inRightLeg = xOuter >= L - A + t + 1.25;
+      const wingSpanIn = inLeftLeg || inRightLeg ? W - 2 * t : A - 2 * t;
+      const emCount = Math.max(1, Math.floor((wingSpanIn - 2 * minInset) / spacing) + 1);
+      const yOffsets = buildCenteredPositions(wingSpanIn, emCount, spacing);
+      const wingEmitters = yOffsets.map((ySoil) => ({
+        xIn: xOuter,
+        yIn: Number((t + ySoil).toFixed(2)),
+      }));
+      const lastEmY = wingEmitters[wingEmitters.length - 1]?.yIn ?? t + wingSpanIn - 2;
+      const yEndOuter = Math.min(t + wingSpanIn - 1.5, lastEmY + 2.5);
+
+      wingEmitters.forEach((em, rIdx) => {
+        emitters.push({
+          rowIndex: cIdx,
+          colIndex: rIdx,
+          xIn: Number((em.xIn - t).toFixed(2)),
+          yIn: Number((em.yIn - t).toFixed(2)),
+        });
+      });
+
+      return {
+        id: `lat-${cIdx}`,
+        x1In: xOuter,
+        y1In: topManifoldYOuter,
+        x2In: xOuter,
+        y2In: yEndOuter,
+        lengthFt: Number((wingSpanIn / 12).toFixed(2)),
+        emitters: wingEmitters,
+      };
+    });
+
+    const firstColX = laterals[0]?.x1In ?? t + 4;
+    const lastColX = laterals[laterals.length - 1]?.x1In ?? L - t - 4;
+    manifoldLineIn = {
+      x1In: Math.min(t + 2.5, firstColX),
+      y1In: topManifoldYOuter,
+      x2In: lastColX,
+      y2In: topManifoldYOuter,
+    };
+    supplyEntryIn = { xIn: 0, yIn: topManifoldYOuter };
+
+    rowCount = laterals.length;
+    totalEmitters = emitters.length;
+    emittersPerRow = Math.max(...laterals.map((l) => l.emitters.length));
+    rowYPositions = laterals[0]?.emitters.map((e) => Number((e.yIn - t).toFixed(2))) ?? [];
+    lateralRunLengthFt = Number(Math.max(...laterals.map((l) => l.lengthFt)).toFixed(2));
+    flowPerLateralGph = Number((emittersPerRow * input.emitterFlowGph).toFixed(2));
   }
 
-  // Deterministic fine-grid wetting coverage evaluation
+  const soilVolumeCuFt = Number((interiorAreaSqFt * (input.heightIn / 12)).toFixed(1));
+
+  // Deterministic fine-grid wetting coverage evaluation strictly inside actual soil polygon
   const cols = Math.min(140, Math.max(48, Math.round(interiorLengthIn)));
-  const rows = Math.min(80, Math.max(32, Math.round(interiorWidthIn)));
+  const rows = Math.min(120, Math.max(32, Math.round(interiorWidthIn)));
   const rSq = soilSpreadRadiusIn * soilSpreadRadiusIn;
   const stepX = interiorLengthIn / cols;
   const stepY = interiorWidthIn / rows;
 
+  let validSamples = 0;
   let coveredSamples = 0;
   let overlapSamples = 0;
   const dryCandidates: { xIn: number; yIn: number }[] = [];
@@ -188,6 +498,10 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
     const sy = (iy + 0.5) * stepY;
     for (let ix = 0; ix < cols; ix += 1) {
       const sx = (ix + 0.5) * stepX;
+      if (!isInsideOuterSoil(wallThicknessIn + sx, wallThicknessIn + sy)) {
+        continue;
+      }
+      validSamples += 1;
       let hitCount = 0;
       for (let e = 0; e < emitters.length; e += 1) {
         const dx = sx - emitters[e].xIn;
@@ -206,7 +520,7 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
     }
   }
 
-  const totalSamples = cols * rows;
+  const totalSamples = Math.max(1, validSamples);
   const wettingCoveragePct = Number(((coveredSamples / totalSamples) * 100).toFixed(1));
   const dryAreaPct = Number((100 - wettingCoveragePct).toFixed(1));
   const overlapPct = Number(((overlapSamples / totalSamples) * 100).toFixed(1));
@@ -230,10 +544,7 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
     }
   }
 
-  const lateralRunLengthFt = Number((interiorLengthIn / 12).toFixed(2));
-  const flowPerLateralGph = Number((emittersPerRow * input.emitterFlowGph).toFixed(2));
   const totalFlowGph = Number((totalEmitters * input.emitterFlowGph).toFixed(2));
-
   const exceedsMaxRunLength = lateralRunLengthFt > QUARTER_INCH_LIMITS.maxLengthFt;
   const exceedsMaxLateralFlow = flowPerLateralGph > QUARTER_INCH_LIMITS.maxFlowGph;
 
@@ -244,14 +555,22 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
   const runtimeMinutesForOneInchWeekly = runtimeMinutesForQuarterInch * 4;
 
   // Hardware BOM calculations
-  const manifoldFeet = Math.max(6, Math.ceil((externalWidthIn + input.heightIn + 84) / 12));
-  const dripTubingFeet = Math.max(4, Math.ceil(rowCount * input.lengthFt));
-  const teesCount = rowCount;
-  const elbowsAndClampsCount = 3; // supply riser elbow + top header elbow + flushable figure-8 clamp
+  const manifoldFeet =
+    bedShape === 'rectangle'
+      ? Math.max(6, Math.ceil((externalWidthIn + input.heightIn + 84) / 12))
+      : Math.max(8, Math.ceil((externalLengthIn + input.heightIn + 84) / 12));
+  const dripTubingFeet =
+    bedShape === 'rectangle'
+      ? Math.max(4, Math.ceil(rowCount * input.lengthFt))
+      : Math.max(6, Math.ceil(laterals.reduce((sum, l) => sum + l.lengthFt, 0)));
+  const teesCount = laterals.length;
+  const elbowsAndClampsCount = bedShape === 'u-shape' ? 4 : 3;
   const barbedTeesAndElbowsCount = teesCount + elbowsAndClampsCount;
-  const endPlugsCount = rowCount;
-  const stakesPerRow = Math.max(2, Math.ceil(input.lengthFt / 3));
-  const stakesCount = rowCount * stakesPerRow;
+  const endPlugsCount = laterals.length;
+  const stakesCount =
+    bedShape === 'rectangle'
+      ? rowCount * Math.max(2, Math.ceil(input.lengthFt / 3))
+      : laterals.reduce((sum, l) => sum + Math.max(2, Math.ceil(l.lengthFt / 3)), 0);
 
   const quantities: { partId: PartId; quantity: number }[] = [
     { partId: 'poly-manifold-half-in', quantity: manifoldFeet },
@@ -326,6 +645,9 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
 
   return {
     input,
+    bedShape,
+    armWidthFt,
+    walkwayWidthFt,
     wallThicknessIn,
     externalLengthIn,
     externalWidthIn,
@@ -335,6 +657,11 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
     soilVolumeCuFt,
     soilSpreadDiameterIn,
     soilSpreadRadiusIn,
+    outerPolygonIn,
+    interiorPolygonIn,
+    manifoldLineIn,
+    supplyEntryIn,
+    laterals,
     rowCount,
     emittersPerRow,
     totalEmitters,
@@ -363,15 +690,21 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
 }
 
 export function formatPartsListText(result: DripGridResult, unit: UnitSystem): string {
-  const { input } = result;
+  const { input, bedShape, armWidthFt, walkwayWidthFt } = result;
   const dimLabel = `${formatDimensionFeetInches(input.widthFt, unit)} × ${formatDimensionFeetInches(input.lengthFt, unit)}`;
+  const shapeNote =
+    bedShape === 'l-shape'
+      ? ` (L-Shape, Arm ${formatDimensionFeetInches(armWidthFt, unit)})`
+      : bedShape === 'u-shape'
+        ? ` (U-Shape, Arm ${formatDimensionFeetInches(armWidthFt, unit)}, Walkway ${formatDimensionFeetInches(walkwayWidthFt ?? 2, unit)})`
+        : '';
   const soilLabel = SOIL_SPECS[input.soilType].label;
   const spacingLabel = formatInches(input.emitterSpacingIn, unit);
   const flowLabel = formatFlow(result.totalFlowGph, unit);
 
   const lines: string[] = [
     `RaisedBedGrid — Raised Bed Drip Irrigation Hardware List`,
-    `Bed Size: ${dimLabel} | Soil: ${soilLabel} | Grid: ${spacingLabel}`,
+    `Bed Size: ${dimLabel}${shapeNote} | Soil: ${soilLabel} | Grid: ${spacingLabel}`,
     `Layout: ${result.rowCount} Lateral Rows • ${result.totalEmitters} Emitters • ${flowLabel} Total Flow (${result.wettingCoveragePct}% Wetting Coverage)`,
     ``,
     `HARDWARE CHECKLIST:`,

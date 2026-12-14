@@ -188,4 +188,83 @@ describe('formatPartsListText', () => {
     expect(metricText).toContain('122 cm × 244 cm');
     expect(metricText).toContain('60.6 L/h');
   });
+
+  it('computes L-shape 8x8 bed geometry, zero open-bay emitters, and high wetting coverage', () => {
+    const result = calculateDripGrid({
+      bedShape: 'l-shape',
+      lengthFt: 8,
+      widthFt: 8,
+      armWidthFt: 3,
+      heightIn: 12,
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    });
+
+    expect(result.bedShape).toBe('l-shape');
+    expect(result.outerPolygonIn).toHaveLength(6);
+    expect(result.interiorPolygonIn).toHaveLength(6);
+    expect(result.walkwayWidthFt).toBeNull();
+    expect(result.interiorAreaSqFt).toBeGreaterThan(30);
+    expect(result.interiorAreaSqFt).toBeLessThan(40);
+    expect(result.wettingCoveragePct).toBeGreaterThanOrEqual(95);
+
+    // Ensure no emitter sits inside the open lower-right bay (x > arm, y > arm)
+    const openLimit = result.armWidthFt * 12 - result.wallThicknessIn;
+    for (const em of result.emitters) {
+      const outerX = em.xIn + result.wallThicknessIn;
+      const outerY = em.yIn + result.wallThicknessIn;
+      expect(outerX > openLimit && outerY > openLimit).toBe(false);
+    }
+
+    const txt = formatPartsListText(result, 'us');
+    expect(txt).toContain('L-Shape');
+  });
+
+  it('computes U-shape 8x8 bed with 3 ft center walkway and clamps extreme arm width safely', () => {
+    const result = calculateDripGrid({
+      bedShape: 'u-shape',
+      lengthFt: 8,
+      widthFt: 8,
+      armWidthFt: 2.5,
+      heightIn: 12,
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    });
+
+    expect(result.bedShape).toBe('u-shape');
+    expect(result.outerPolygonIn).toHaveLength(8);
+    expect(result.interiorPolygonIn).toHaveLength(8);
+    expect(result.walkwayWidthFt).toBe(3);
+    expect(result.wettingCoveragePct).toBeGreaterThanOrEqual(95);
+
+    // Ensure no emitter or dry spot sits inside the center walkway
+    const leftInnerWall = result.armWidthFt * 12 - result.wallThicknessIn;
+    const rightInnerWall = result.externalLengthIn - result.armWidthFt * 12 + result.wallThicknessIn;
+    const topInnerWall = result.armWidthFt * 12 - result.wallThicknessIn;
+    for (const em of result.emitters) {
+      const ox = em.xIn + result.wallThicknessIn;
+      const oy = em.yIn + result.wallThicknessIn;
+      expect(ox > leftInnerWall && ox < rightInnerWall && oy > topInnerWall).toBe(false);
+    }
+
+    // Clamp safety: requesting armWidthFt = 4 on 8x8 clamps to 3 so walkway >= 2 ft
+    const clamped = calculateDripGrid({
+      bedShape: 'u-shape',
+      lengthFt: 8,
+      widthFt: 8,
+      armWidthFt: 4,
+      heightIn: 12,
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    });
+    expect(clamped.armWidthFt).toBe(3);
+    expect(clamped.walkwayWidthFt).toBe(2);
+
+    const txt = formatPartsListText(result, 'us');
+    expect(txt).toContain('U-Shape');
+    expect(txt).toContain('Walkway');
+  });
 });

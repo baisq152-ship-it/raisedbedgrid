@@ -11,6 +11,7 @@ import {
 import {
   calculateDripGrid,
   formatPartsListText,
+  type BedShape,
   type DripGridInput,
   type EmitterFlowGph,
   type EmitterSpacingIn,
@@ -29,8 +30,10 @@ import DownloadPngButton from './DownloadPngButton';
 import { buildBlueprintFilename } from '../lib/export-blueprint-png';
 
 const DEFAULT_INPUT: DripGridInput = {
+  bedShape: 'rectangle',
   lengthFt: 8,
   widthFt: 4,
+  armWidthFt: 3,
   heightIn: 12,
   soilType: 'loam',
   emitterSpacingIn: 12,
@@ -65,16 +68,23 @@ export default function DripGridPlanner({
     if (!syncUrl) return;
     try {
       const params = new URLSearchParams(window.location.search);
+      const shapeParam = params.get('shape');
       const l = Number(params.get('l'));
       const w = Number(params.get('w'));
+      const arm = Number(params.get('arm'));
       const h = Number(params.get('h'));
       const s = params.get('soil');
       const sp = Number(params.get('spacing'));
       const f = Number(params.get('flow'));
 
       setInput((prev) => ({
+        bedShape:
+          shapeParam === 'l-shape' || shapeParam === 'u-shape' || shapeParam === 'rectangle'
+            ? shapeParam
+            : prev.bedShape,
         lengthFt: Number.isFinite(l) && l >= 2 && l <= 24 ? l : prev.lengthFt,
-        widthFt: Number.isFinite(w) && w >= 1.5 && w <= 8 ? w : prev.widthFt,
+        widthFt: Number.isFinite(w) && w >= 1.5 && w <= 16 ? w : prev.widthFt,
+        armWidthFt: Number.isFinite(arm) && arm >= 1.5 && arm <= 4.5 ? arm : prev.armWidthFt,
         heightIn: Number.isFinite(h) && h >= 6 && h <= 36 ? h : prev.heightIn,
         soilType: s === 'sand' || s === 'loam' || s === 'clay' ? s : prev.soilType,
         emitterSpacingIn:
@@ -91,6 +101,10 @@ export default function DripGridPlanner({
     if (!syncUrl) return;
     try {
       const params = new URLSearchParams();
+      if (input.bedShape && input.bedShape !== 'rectangle') {
+        params.set('shape', input.bedShape);
+        if (input.armWidthFt) params.set('arm', String(input.armWidthFt));
+      }
       params.set('l', String(input.lengthFt));
       params.set('w', String(input.widthFt));
       params.set('h', String(input.heightIn));
@@ -136,6 +150,48 @@ export default function DripGridPlanner({
       : `${input.widthFt}' × ${input.lengthFt}'`;
 
   const spacingHeaderLabel = formatInches(input.emitterSpacingIn, unit);
+  const shapePrefix =
+    result.bedShape === 'l-shape'
+      ? 'L-Shape '
+      : result.bedShape === 'u-shape'
+        ? 'U-Shape '
+        : '';
+  const activeShape = result.bedShape;
+  const minLen = activeShape === 'u-shape' ? 6 : activeShape === 'l-shape' ? 4 : 2;
+  const minWid = activeShape === 'rectangle' ? 1.5 : 4;
+  const maxWid = activeShape === 'rectangle' ? 8 : 16;
+  const maxArm =
+    activeShape === 'l-shape'
+      ? Math.max(1.5, Math.min(4.5, input.lengthFt - 2, input.widthFt - 2))
+      : Math.max(1.5, Math.min(4, (input.lengthFt - 2) / 2, input.widthFt - 2));
+
+  const handleShapeSelect = (nextShape: BedShape) => {
+    setInput((prev) => {
+      if (nextShape === 'l-shape') {
+        return {
+          ...prev,
+          bedShape: 'l-shape',
+          lengthFt: Math.max(6, prev.lengthFt),
+          widthFt: prev.widthFt < 6 ? 8 : prev.widthFt,
+          armWidthFt: 3,
+        };
+      }
+      if (nextShape === 'u-shape') {
+        return {
+          ...prev,
+          bedShape: 'u-shape',
+          lengthFt: Math.max(8, prev.lengthFt),
+          widthFt: prev.widthFt < 6 ? 8 : prev.widthFt,
+          armWidthFt: 2.5,
+        };
+      }
+      return {
+        ...prev,
+        bedShape: 'rectangle',
+        widthFt: Math.min(8, prev.widthFt),
+      };
+    });
+  };
 
   return (
     <div className="space-y-6">
@@ -176,6 +232,36 @@ export default function DripGridPlanner({
               Bed Dimensions
             </h2>
 
+            {/* Bed Shape Selector */}
+            <div className="mb-4">
+              <div className="text-[13px] font-medium text-[#1C2520] mb-1.5">Bed Shape:</div>
+              <div className="grid grid-cols-3 rounded-[8px] border border-[#DDD7CC] bg-white p-0.5 gap-0.5">
+                {(
+                  [
+                    { id: 'rectangle', label: 'Rect' },
+                    { id: 'l-shape', label: 'L-Shape' },
+                    { id: 'u-shape', label: 'U-Shape' },
+                  ] as const
+                ).map((opt) => {
+                  const selected = activeShape === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleShapeSelect(opt.id)}
+                      className={`rounded-[6px] py-1.5 text-[12px] font-semibold transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-[#1E3A2F] text-white'
+                          : 'text-[#5A645E] hover:text-[#1C2520]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="space-y-4">
               {/* Length Slider */}
               <div>
@@ -190,11 +276,11 @@ export default function DripGridPlanner({
                 <input
                   id="bed-length"
                   type="range"
-                  min={2}
+                  min={minLen}
                   max={24}
                   step={1}
                   value={input.lengthFt}
-                  style={sliderStyle(input.lengthFt, 2, 24)}
+                  style={sliderStyle(input.lengthFt, minLen, 24)}
                   onChange={(e) =>
                     setInput((prev) => ({ ...prev, lengthFt: Number(e.target.value) }))
                   }
@@ -215,17 +301,52 @@ export default function DripGridPlanner({
                 <input
                   id="bed-width"
                   type="range"
-                  min={1.5}
-                  max={8}
+                  min={minWid}
+                  max={maxWid}
                   step={0.5}
                   value={input.widthFt}
-                  style={sliderStyle(input.widthFt, 1.5, 8)}
+                  style={sliderStyle(input.widthFt, minWid, maxWid)}
                   onChange={(e) =>
                     setInput((prev) => ({ ...prev, widthFt: Number(e.target.value) }))
                   }
                   className="bp-slider"
                 />
               </div>
+
+              {/* Arm Width Slider (L-Shape & U-Shape) */}
+              {activeShape !== 'rectangle' && (
+                <div>
+                  <div className="flex items-center justify-between text-[13.5px] mb-1.5">
+                    <label htmlFor="bed-arm" className="font-medium text-[#1C2520]">
+                      Arm Width:
+                    </label>
+                    <span className="font-mono-num font-semibold text-[#1C2520]">
+                      {formatLength(result.armWidthFt, unit)}
+                    </span>
+                  </div>
+                  <input
+                    id="bed-arm"
+                    type="range"
+                    min={1.5}
+                    max={maxArm}
+                    step={0.5}
+                    value={result.armWidthFt}
+                    style={sliderStyle(result.armWidthFt, 1.5, Math.max(2, maxArm))}
+                    onChange={(e) =>
+                      setInput((prev) => ({ ...prev, armWidthFt: Number(e.target.value) }))
+                    }
+                    className="bp-slider"
+                  />
+                  {activeShape === 'u-shape' && result.walkwayWidthFt !== null && (
+                    <div className="mt-1.5 flex items-center justify-between rounded-[6px] border border-[#DDD7CC] bg-white px-2.5 py-1 text-[11.5px] font-mono-num text-[#5A645E]">
+                      <span>Center Walkway:</span>
+                      <span className="font-semibold text-[#1E3A2F]">
+                        {formatDimensionFeetInches(result.walkwayWidthFt, unit)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Height Slider */}
               <div>
@@ -421,7 +542,7 @@ export default function DripGridPlanner({
           <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD7CC] bg-[#FAF9F5] px-5 py-3.5">
             <div>
               <HeadingTag className="font-[family-name:var(--font-display)] text-[19px] sm:text-[21px] font-semibold leading-tight tracking-[-0.015em] text-[#1E3A2F]">
-                Raised Bed Drip Irrigation Layout ({headerDims})
+                {shapePrefix}Raised Bed Drip Irrigation Layout ({headerDims})
               </HeadingTag>
               <p className="mt-0.5 text-[12.5px] text-[#5A645E] font-mono-num">
                 Top-Down Wetting Schematic &bull; {spacingHeaderLabel} Grid &mdash; {result.rowCount}{' '}
@@ -441,13 +562,15 @@ export default function DripGridPlanner({
 
               <DownloadPngButton
                 containerRef={svgStageRef}
-                title={`Raised Bed Drip Irrigation Layout (${headerDims})`}
+                title={`${shapePrefix}Raised Bed Drip Irrigation Layout (${headerDims})`}
                 subtitle={`${spacingHeaderLabel} Grid • ${result.rowCount} ${
                   result.rowCount === 1 ? 'Row' : 'Rows'
                 } • ${result.totalEmitters} Emitters • ${result.wettingCoveragePct}% Wetted`}
                 filename={buildBlueprintFilename(
                   'drip-grid',
-                  `${input.widthFt}x${input.lengthFt}-${input.soilType}`
+                  `${activeShape === 'rectangle' ? '' : `${activeShape}-`}${input.widthFt}x${
+                    input.lengthFt
+                  }-${input.soilType}`
                 )}
               />
 
