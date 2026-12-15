@@ -115,8 +115,149 @@ describe('calculateDripGrid', () => {
     );
   });
 
-  it('warns against 1.0 GPH emitters on slow-draining clay soil', () => {
-    const result = calculateDripGrid({
+  it('keeps recommended spacing and flow free of runoff and dry-zone warnings across all soils and shapes', () => {
+    const shapes: Array<{
+      bedShape: 'rectangle' | 'l-shape' | 'u-shape';
+      lengthFt: number;
+      widthFt: number;
+      armWidthFt?: number;
+    }> = [
+      { bedShape: 'rectangle', lengthFt: 8, widthFt: 4 },
+      { bedShape: 'rectangle', lengthFt: 4, widthFt: 4 },
+      { bedShape: 'rectangle', lengthFt: 8, widthFt: 2 },
+      { bedShape: 'rectangle', lengthFt: 6, widthFt: 3 },
+      { bedShape: 'l-shape', lengthFt: 8, widthFt: 8, armWidthFt: 3 },
+      { bedShape: 'u-shape', lengthFt: 9, widthFt: 8, armWidthFt: 3 },
+    ];
+
+    for (const soilType of ['sand', 'loam', 'clay'] as const) {
+      for (const shape of shapes) {
+        const probe = calculateDripGrid({
+          ...shape,
+          heightIn: 12,
+          soilType,
+          emitterSpacingIn: 12,
+          emitterFlowGph: 0.5,
+        });
+        const recommended = calculateDripGrid({
+          ...shape,
+          heightIn: 12,
+          soilType,
+          emitterSpacingIn: probe.recommendedSpacingIn,
+          emitterFlowGph: probe.recommendedFlowGph,
+        });
+
+        expect(recommended.exceedsSoilIntake).toBe(false);
+        expect(recommended.cycleSoak.mitigation).toBe('none');
+        expect(recommended.advisories.some((a) => a.code === 'SOIL_RUNOFF_RISK')).toBe(false);
+        expect(recommended.advisories.some((a) => a.code === 'DRY_SPOTS_DETECTED')).toBe(false);
+        expect(recommended.wettingCoveragePct).toBeGreaterThanOrEqual(95);
+      }
+    }
+  });
+
+  it('uses surface-storage ponding time and 3-min cycle floor for runoff mitigation', () => {
+    const sandRec = calculateDripGrid({
+      lengthFt: 8,
+      widthFt: 4,
+      heightIn: 12,
+      soilType: 'sand',
+      emitterSpacingIn: 6,
+      emitterFlowGph: 0.5,
+    });
+    expect(sandRec.maxRecommendedSpacingIn).toBe(9);
+    expect(sandRec.exceedsMaxRecommendedSpacing).toBe(false);
+    expect(sandRec.exceedsSoilIntake).toBe(false);
+    expect(sandRec.cycleSoak.mitigation).toBe('none');
+    expect(sandRec.advisories.some((a) => a.code === 'SOIL_RUNOFF_RISK')).toBe(false);
+
+    const sandFast = calculateDripGrid({
+      lengthFt: 8,
+      widthFt: 4,
+      heightIn: 12,
+      soilType: 'sand',
+      emitterSpacingIn: 6,
+      emitterFlowGph: 1.0,
+    });
+    expect(sandFast.exceedsSoilIntake).toBe(true);
+    expect(sandFast.cycleSoak.mitigation).toBe('reduce-rate');
+    const sandFastAdvisory = sandFast.advisories.find((a) => a.code === 'SOIL_RUNOFF_RISK');
+    expect(sandFastAdvisory).toBeDefined();
+    expect(sandFastAdvisory?.message).toContain('0.5 GPH');
+
+    const loamRec = calculateDripGrid({
+      lengthFt: 8,
+      widthFt: 4,
+      heightIn: 12,
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    });
+    expect(loamRec.maxRecommendedSpacingIn).toBe(12);
+    expect(loamRec.exceedsSoilIntake).toBe(false);
+    expect(loamRec.cycleSoak.mitigation).toBe('none');
+
+    const loamOneGph = calculateDripGrid({
+      lengthFt: 8,
+      widthFt: 4,
+      heightIn: 12,
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 1.0,
+    });
+    expect(loamOneGph.exceedsSoilIntake).toBe(true);
+    expect(loamOneGph.cycleSoak.mitigation).toBe('cycle-soak');
+    expect(loamOneGph.cycleSoak.cycleCount).toBe(2);
+    expect(loamOneGph.cycleSoak.minutesPerCycle).toBeGreaterThanOrEqual(3);
+    expect(loamOneGph.advisories.some((a) => a.code === 'SOIL_RUNOFF_RISK')).toBe(true);
+
+    const loamDense = calculateDripGrid({
+      lengthFt: 8,
+      widthFt: 4,
+      heightIn: 12,
+      soilType: 'loam',
+      emitterSpacingIn: 6,
+      emitterFlowGph: 0.5,
+    });
+    expect(loamDense.exceedsSoilIntake).toBe(true);
+    expect(loamDense.cycleSoak.mitigation).toBe('reduce-rate');
+
+    const clayRec = calculateDripGrid({
+      lengthFt: 8,
+      widthFt: 4,
+      heightIn: 12,
+      soilType: 'clay',
+      emitterSpacingIn: 18,
+      emitterFlowGph: 0.5,
+    });
+    expect(clayRec.maxRecommendedSpacingIn).toBe(18);
+    expect(clayRec.recommendedSpacingIn).toBe(18);
+    expect(clayRec.exceedsSoilIntake).toBe(false);
+    expect(clayRec.cycleSoak.mitigation).toBe('none');
+    expect(clayRec.advisories.some((a) => a.code === 'DRY_SPOTS_DETECTED')).toBe(false);
+    expect(clayRec.advisories.some((a) => a.code === 'SOIL_RUNOFF_RISK')).toBe(false);
+
+    const clayHalfGph = calculateDripGrid({
+      lengthFt: 8,
+      widthFt: 4,
+      heightIn: 12,
+      soilType: 'clay',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    });
+    expect(clayHalfGph.soilSpreadDiameterIn).toBe(24);
+    expect(clayHalfGph.soilIntakeRateInPerHr).toBe(0.35);
+    expect(clayHalfGph.exceedsSoilIntake).toBe(true);
+    expect(clayHalfGph.cycleSoak.mitigation).toBe('cycle-soak');
+    expect(clayHalfGph.cycleSoak.cycleCount).toBe(2);
+    expect(clayHalfGph.cycleSoak.minutesPerCycle).toBeGreaterThanOrEqual(3);
+    expect(clayHalfGph.cycleSoak.soakMinutesBetweenCycles).toBe(30);
+    const clayHalfAdvisory = clayHalfGph.advisories.find((a) => a.code === 'SOIL_RUNOFF_RISK');
+    expect(clayHalfAdvisory).toBeDefined();
+    expect(clayHalfAdvisory?.message).toContain('0.35 in/hr');
+    expect(clayHalfAdvisory?.message.toLowerCase()).toContain('cycle-soak');
+
+    const clayOneGph = calculateDripGrid({
       lengthFt: 8,
       widthFt: 4,
       heightIn: 12,
@@ -124,9 +265,22 @@ describe('calculateDripGrid', () => {
       emitterSpacingIn: 12,
       emitterFlowGph: 1.0,
     });
+    expect(clayOneGph.exceedsSoilIntake).toBe(true);
+    expect(clayOneGph.cycleSoak.mitigation).toBe('reduce-rate');
+    const clayOneAdvisory = clayOneGph.advisories.find((a) => a.code === 'SOIL_RUNOFF_RISK');
+    expect(clayOneAdvisory).toBeDefined();
+    expect(clayOneAdvisory?.message).toContain('0.5 GPH');
 
-    expect(result.soilSpreadDiameterIn).toBe(24);
-    expect(result.advisories.some((a) => a.code === 'CLAY_RUNOFF_RISK')).toBe(true);
+    const sandWide = calculateDripGrid({
+      lengthFt: 8,
+      widthFt: 4,
+      heightIn: 12,
+      soilType: 'sand',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    });
+    expect(sandWide.maxRecommendedSpacingIn).toBe(9);
+    expect(sandWide.exceedsMaxRecommendedSpacing).toBe(true);
   });
 
   it('clamps extreme or tiny dimensions without NaN and keeps emitters inside interior bounds', () => {
@@ -316,5 +470,42 @@ describe('formatPartsListText', () => {
     });
     expect(vegoU.walkwayWidthFt).toBe(3.5);
     expect(vegoU.wettingCoveragePct).toBeGreaterThanOrEqual(95);
+  });
+
+  it('applies custom BOM unit prices including $0 overrides into BOM totals and copied text', () => {
+    const base = calculateDripGrid({
+      lengthFt: 8,
+      widthFt: 4,
+      heightIn: 12,
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    });
+
+    const overridden = calculateDripGrid(
+      {
+        lengthFt: 8,
+        widthFt: 4,
+        heightIn: 12,
+        soilType: 'loam',
+        emitterSpacingIn: 12,
+        emitterFlowGph: 0.5,
+      },
+      {
+        'poly-manifold-half-in': 1.0,
+        'pressure-regulator-25psi': 0,
+      }
+    );
+
+    const manifold = overridden.bom.find((i) => i.partId === 'poly-manifold-half-in');
+    const regulator = overridden.bom.find((i) => i.partId === 'pressure-regulator-25psi');
+    expect(manifold?.unitPriceUsd).toBe(1.0);
+    expect(manifold?.lineTotalUsd).toBe(12.0);
+    expect(regulator?.unitPriceUsd).toBe(0);
+    expect(regulator?.lineTotalUsd).toBe(0);
+    expect(overridden.estimatedCostUsd).not.toBe(base.estimatedCostUsd);
+
+    const text = formatPartsListText(overridden, 'us');
+    expect(text).toContain(`~$${overridden.estimatedCostUsd.toFixed(2)} USD`);
   });
 });

@@ -27,6 +27,7 @@ import {
   serializeRunCheckParams,
 } from '../lib/tool-params';
 import { useUnitSystem } from '../lib/unit-store';
+import { useCustomPartPrices } from '../lib/price-store';
 import RunCheckSvg from './RunCheckSvg';
 import DownloadPngButton from './DownloadPngButton';
 import RelatedToolsBar from './RelatedToolsBar';
@@ -50,6 +51,7 @@ function sliderStyle(value: number, min: number, max: number): CSSProperties {
 
 export default function RunCheckWorkbench() {
   const [unit] = useUnitSystem();
+  const { customPrices } = useCustomPartPrices();
   const [input, setInputRaw] = useState<RunCheckInput>(DEFAULT_INPUT);
   const [copied, setCopied] = useState(false);
   const svgStageRef = useRef<HTMLDivElement>(null);
@@ -88,7 +90,7 @@ export default function RunCheckWorkbench() {
 
   useEffect(() => registerActiveShareUrlProvider(getShareUrl), [getShareUrl]);
 
-  const result = useMemo(() => calculateRunCheck(input), [input]);
+  const result = useMemo(() => calculateRunCheck(input, customPrices), [input, customPrices]);
 
   const zoneGphHref = useMemo(() => {
     const links = buildCrossToolLinks({

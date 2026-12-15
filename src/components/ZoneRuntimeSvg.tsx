@@ -154,7 +154,11 @@ export default function ZoneRuntimeSvg({ result, unit }: ZoneRuntimeSvgProps) {
           Digital Timer
         </text>
         <text x="105" y="174" textAnchor="middle" fontSize="11" fill="#D9E8DF" className="font-mono-num">
-          {zoneMinutesPerSession} min / cycle
+          {result.zoneCycleSoak.mitigation === 'cycle-soak'
+            ? `${result.zoneCycleSoak.cycleCount}×${result.zoneCycleSoak.minutesPerCycle}m cycle-soak`
+            : result.zoneCycleSoak.mitigation === 'reduce-rate'
+              ? 'reduce flow/grid'
+              : `${zoneMinutesPerSession} min / cycle`}
         </text>
 
         <line x1="105" y1="184" x2="105" y2="204" stroke="#1E3A2F" strokeWidth="3.5" />
@@ -224,6 +228,7 @@ export default function ZoneRuntimeSvg({ result, unit }: ZoneRuntimeSvgProps) {
         const y = bayY + r * (cellH + gapY);
         const isFastOutlier =
           hydrozoneMismatch && bed.applicationRateInPerHr > result.avgApplicationRateInPerHr * 1.25;
+        const hasWarningBorder = isFastOutlier || bed.exceedsSoilIntake;
 
         return (
           <g key={bed.id}>
@@ -246,8 +251,8 @@ export default function ZoneRuntimeSvg({ result, unit }: ZoneRuntimeSvgProps) {
               height={cellH}
               rx="6"
               fill="#D4B486"
-              stroke={isFastOutlier ? '#C86D51' : '#96744D'}
-              strokeWidth={isFastOutlier ? '1.8' : '1.2'}
+              stroke={hasWarningBorder ? '#C86D51' : '#96744D'}
+              strokeWidth={hasWarningBorder ? '1.8' : '1.2'}
             />
             {/* Interior Wetted Soil */}
             <rect
@@ -296,10 +301,15 @@ export default function ZoneRuntimeSvg({ result, unit }: ZoneRuntimeSvgProps) {
               x={x + 13}
               y={y + cellH - 12}
               fontSize="10"
-              fill="#5A645E"
+              fill={bed.exceedsSoilIntake ? '#8F3E27' : '#5A645E'}
               className="font-mono-num"
             >
-              {bed.emitterCount} emitters &bull; {bed.minutesPerSession}m/cyc
+              {bed.emitterCount} emitters &bull;{' '}
+              {bed.cycleSoak.mitigation === 'cycle-soak'
+                ? `${bed.cycleSoak.cycleCount}×${bed.cycleSoak.minutesPerCycle}m soak`
+                : bed.cycleSoak.mitigation === 'reduce-rate'
+                  ? 'reduce GPH/grid'
+                  : `${bed.minutesPerSession}m/cyc`}
             </text>
           </g>
         );

@@ -1,8 +1,18 @@
 import { PARTS_CATALOG, type PartId } from '../data/parts-catalog';
+import { resolvePartUnitPriceUsd, type CustomPartPrices } from '../lib/price-store';
 import { SITE_URL } from '../data/site';
 import type { UnitSystem } from '../lib/unit-store';
 import { calculateDripGrid, type EmitterFlowGph, type EmitterSpacingIn } from './drip-grid';
-import { GALLONS_PER_SQFT_INCH, type SoilType } from './standards';
+import {
+  GALLONS_PER_SQFT_INCH,
+  MAX_PRACTICAL_CYCLES,
+  MIN_PRACTICAL_CYCLE_MINUTES,
+  SOIL_SPECS,
+  evaluateSoilRunoff,
+  type CycleSoakRecommendation,
+  type RunoffMitigation,
+  type SoilType,
+} from './standards';
 import {
   formatDepthInches,
   formatDimensionFeetInches,
@@ -44,6 +54,9 @@ export interface ZoneBedBreakdown {
   emitterCount: number;
   flowGph: number;
   applicationRateInPerHr: number;
+  soilIntakeRateInPerHr: number;
+  exceedsSoilIntake: boolean;
+  cycleSoak: CycleSoakRecommendation;
   minutesPerSession: number;
   weeklyGallons: number;
 }
@@ -58,10 +71,22 @@ export interface ZoneScheduleDay {
 export type ZoneStatus = 'ok' | 'near-limit' | 'split-required';
 
 export interface ZoneAdvisory {
-  code: 'ZONE_SPLIT_REQUIRED' | 'NEAR_CAPACITY_LIMIT' | 'HYDROZONE_MISMATCH';
+  code:
+    | 'ZONE_SPLIT_REQUIRED'
+    | 'NEAR_CAPACITY_LIMIT'
+    | 'HYDROZONE_MISMATCH'
+    | 'SOIL_RUNOFF_CYCLE_SOAK';
   severity: 'warning' | 'danger';
   title: string;
   message: string;
+}
+
+export interface ZoneCycleSoakSummary {
+  recommended: boolean;
+  mitigation: RunoffMitigation;
+  cycleCount: number;
+  minutesPerCycle: number;
+  soakMinutesBetweenCycles: number;
 }
 
 export interface ZoneBomItem {
@@ -93,6 +118,9 @@ export interface ZoneRuntimeResult {
   zoneMinutesPerSession: number;
   weeklyTotalGallons: number;
   hydrozoneMismatch: boolean;
+  hasRunoffRisk: boolean;
+  runoffBedNames: string[];
+  zoneCycleSoak: ZoneCycleSoakSummary;
   scheduleDays: ZoneScheduleDay[];
   advisories: ZoneAdvisory[];
   bom: ZoneBomItem[];
@@ -124,7 +152,10 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-export function calculateZoneRuntime(rawInput: ZoneRuntimeInput): ZoneRuntimeResult {
+export function calculateZoneRuntime(
+  rawInput: ZoneRuntimeInput,
+  customPrices?: CustomPartPrices
+): ZoneRuntimeResult {
   const safeBedsInput: ZoneBedInput[] =
     rawInput.beds && rawInput.beds.length > 0
       ? rawInput.beds.slice(0, 8)
@@ -173,6 +204,11 @@ export function calculateZoneRuntime(rawInput: ZoneRuntimeInput): ZoneRuntimeRes
     const weeklyGallons = Number(
       (areaSqFt * input.weeklyTargetInches * GALLONS_PER_SQFT_INCH).toFixed(1)
     );
+    const cycleSoak = evaluateSoilRunoff(
+      applicationRateInPerHr,
+      grid.input.soilType,
+      minutesPerSession
+    );
 
     return {
       id: bed.id || `bed-${idx + 1}`,
@@ -186,6 +222,9 @@ export function calculateZoneRuntime(rawInput: ZoneRuntimeInput): ZoneRuntimeRes
       emitterCount: grid.totalEmitters,
       flowGph,
       applicationRateInPerHr,
+      soilIntakeRateInPerHr: cycleSoak.soilIntakeRateInPerHr,
+      exceedsSoilIntake: cycleSoak.exceedsSoilIntake,
+      cycleSoak,
       minutesPerSession,
       weeklyGallons,
     };
@@ -234,6 +273,55 @@ export function calculateZoneRuntime(rawInput: ZoneRuntimeInput): ZoneRuntimeRes
   const maxRate = Math.max(...rates);
   const hydrozoneMismatch = beds.length > 1 && maxRate / Math.max(0.05, minRate) > 1.5;
 
+  const runoffBeds = beds.filter((b) => b.exceedsSoilIntake);
+  const hasRunoffRisk = runoffBeds.length > 0;
+  const runoffBedNames = runoffBeds.map((b) => b.name);
+  const zoneCycleSoak: ZoneCycleSoakSummary = hasRunoffRisk
+    ? (() => {
+        const hasReduceRateBed = runoffBeds.some(
+          (b) => b.cycleSoak.mitigation === 'reduce-rate'
+        );
+        const pondingTimes = runoffBeds
+          .map((b) => b.cycleSoak.timeToRunoffMinutes)
+          .filter((t): t is number => t !== null && t > 0);
+        const minTimeToRunoff =
+          pondingTimes.length > 0 ? Math.min(...pondingTimes) : zoneMinutesPerSession;
+        const requiredCycles = Math.max(2, Math.ceil(zoneMinutesPerSession / minTimeToRunoff));
+        const canCycleSoak =
+          !hasReduceRateBed &&
+          minTimeToRunoff >= MIN_PRACTICAL_CYCLE_MINUTES &&
+          requiredCycles <= MAX_PRACTICAL_CYCLES &&
+          zoneMinutesPerSession / requiredCycles >= MIN_PRACTICAL_CYCLE_MINUTES;
+
+        if (!canCycleSoak) {
+          return {
+            recommended: false,
+            mitigation: 'reduce-rate',
+            cycleCount: 1,
+            minutesPerCycle: zoneMinutesPerSession,
+            soakMinutesBetweenCycles: 0,
+          };
+        }
+
+        const soakMinutesBetweenCycles = Math.max(
+          ...runoffBeds.map((b) => b.cycleSoak.soakMinutesBetweenCycles)
+        );
+        return {
+          recommended: true,
+          mitigation: 'cycle-soak',
+          cycleCount: requiredCycles,
+          minutesPerCycle: Math.round(zoneMinutesPerSession / requiredCycles),
+          soakMinutesBetweenCycles,
+        };
+      })()
+    : {
+        recommended: false,
+        mitigation: 'none',
+        cycleCount: 1,
+        minutesPerCycle: zoneMinutesPerSession,
+        soakMinutesBetweenCycles: 0,
+      };
+
   const activeIndices = DAY_PATTERNS[input.wateringDaysPerWeek] ?? DAY_PATTERNS[4];
   const scheduleDays: ZoneScheduleDay[] = WEEKDAYS.map((d, idx) => {
     const active = activeIndices.includes(idx);
@@ -271,6 +359,27 @@ export function calculateZoneRuntime(rawInput: ZoneRuntimeInput): ZoneRuntimeRes
     });
   }
 
+  if (hasRunoffRisk) {
+    const worstBed = runoffBeds.reduce((prev, cur) =>
+      cur.cycleSoak.intakeRatio > prev.cycleSoak.intakeRatio ? cur : prev
+    );
+    if (zoneCycleSoak.mitigation === 'cycle-soak') {
+      advisories.push({
+        code: 'SOIL_RUNOFF_CYCLE_SOAK',
+        severity: 'warning',
+        title: 'Application Rate Exceeds Soil Intake (Cycle-Soak Recommended)',
+        message: `${runoffBedNames.join(', ')} (${SOIL_SPECS[worstBed.soilType].label} absorbs ${worstBed.soilIntakeRateInPerHr.toFixed(2)} in/hr vs ${worstBed.applicationRateInPerHr.toFixed(2)} in/hr applied). Split timer into ${zoneCycleSoak.cycleCount} × ${zoneCycleSoak.minutesPerCycle} min cycles with ${zoneCycleSoak.soakMinutesBetweenCycles} min soak between cycles.`,
+      });
+    } else {
+      advisories.push({
+        code: 'SOIL_RUNOFF_CYCLE_SOAK',
+        severity: 'warning',
+        title: 'Application Rate Too Fast for Cycle-Soak',
+        message: `${runoffBedNames.join(', ')} (${SOIL_SPECS[worstBed.soilType].label} absorbs ${worstBed.soilIntakeRateInPerHr.toFixed(2)} in/hr vs ${worstBed.applicationRateInPerHr.toFixed(2)} in/hr applied) ponds too quickly for a practical ≥3 min timer cycle. Switch to 0.5 GPH emitters or widen emitter spacing.`,
+      });
+    }
+  }
+
   const trunkLengthFt = Math.max(15, beds.length * 10 + 10);
   const bomSpecs: { partId: PartId; quantity: number }[] = [
     { partId: 'hose-timer-single-zone', quantity: 1 },
@@ -284,14 +393,15 @@ export function calculateZoneRuntime(rawInput: ZoneRuntimeInput): ZoneRuntimeRes
 
   const bom: ZoneBomItem[] = bomSpecs.map(({ partId, quantity }) => {
     const part = PARTS_CATALOG[partId];
+    const unitPriceUsd = resolvePartUnitPriceUsd(partId, customPrices);
     return {
       partId,
       name: part.name,
       shortName: part.shortName,
       quantity,
       unit: part.unit,
-      unitPriceUsd: part.unitPriceUsd,
-      lineTotalUsd: Number((quantity * part.unitPriceUsd).toFixed(2)),
+      unitPriceUsd,
+      lineTotalUsd: Number((quantity * unitPriceUsd).toFixed(2)),
     };
   });
 
@@ -318,6 +428,9 @@ export function calculateZoneRuntime(rawInput: ZoneRuntimeInput): ZoneRuntimeRes
     zoneMinutesPerSession,
     weeklyTotalGallons,
     hydrozoneMismatch,
+    hasRunoffRisk,
+    runoffBedNames,
+    zoneCycleSoak,
     scheduleDays,
     advisories,
     bom,
@@ -331,17 +444,29 @@ export function formatZoneScheduleText(result: ZoneRuntimeResult, unit: UnitSyst
     .map((d) => d.shortDay)
     .join(', ');
 
+  const timerLine =
+    result.zoneCycleSoak.mitigation === 'cycle-soak'
+      ? `Timer Setting: ${result.zoneMinutesPerSession} min/session on ${activeDays} (Cycle-Soak: ${result.zoneCycleSoak.cycleCount} × ${result.zoneCycleSoak.minutesPerCycle} min, ${result.zoneCycleSoak.soakMinutesBetweenCycles} min soak between cycles)`
+      : result.zoneCycleSoak.mitigation === 'reduce-rate'
+        ? `Timer Setting: ${result.zoneMinutesPerSession} min/session on ${activeDays} (Runoff Warning: switch to 0.5 GPH emitters or wider spacing)`
+        : `Timer Setting: ${result.zoneMinutesPerSession} min/session on ${activeDays}`;
+
   const lines = [
     `RaisedBedGrid — Zone GPH & Drip Timer Schedule`,
     `Zone Summary: ${result.beds.length} Beds | ${result.totalEmitters} Emitters | ${formatFlow(result.totalZoneFlowGph, unit)}`,
-    `Timer Setting: ${result.zoneMinutesPerSession} min/session on ${activeDays}`,
+    timerLine,
     `Weekly Target: ${formatDepthInches(result.input.weeklyTargetInches, unit)} (${formatVolumeGallons(result.weeklyTotalGallons, unit)}/week) | Avg Rate: ${formatPrecipRate(result.avgApplicationRateInPerHr, unit)}`,
     ``,
     `BEDS IN ZONE:`,
-    ...result.beds.map(
-      (b) =>
-        `- ${b.name} (${formatDimensionFeetInches(b.widthFt, unit)} × ${formatDimensionFeetInches(b.lengthFt, unit)}): ${formatFlow(b.flowGph, unit)} | ${b.minutesPerSession} min/session`
-    ),
+    ...result.beds.map((b) => {
+      const soakTag =
+        b.cycleSoak.mitigation === 'cycle-soak'
+          ? ` [Cycle-Soak: ${formatPrecipRate(b.applicationRateInPerHr, unit)} > ${formatPrecipRate(b.soilIntakeRateInPerHr, unit)} intake]`
+          : b.cycleSoak.mitigation === 'reduce-rate'
+            ? ` [Reduce Flow/Spacing: ${formatPrecipRate(b.applicationRateInPerHr, unit)} > ${formatPrecipRate(b.soilIntakeRateInPerHr, unit)} intake]`
+            : '';
+      return `- ${b.name} (${formatDimensionFeetInches(b.widthFt, unit)} × ${formatDimensionFeetInches(b.lengthFt, unit)}): ${formatFlow(b.flowGph, unit)} | ${b.minutesPerSession} min/session${soakTag}`;
+    }),
     ``,
     `Mainline Trunk: ${formatTubingLength(Math.max(15, result.beds.length * 10 + 10), unit)} (${result.input.mainlineSizeIn}" Poly)`,
     `Generated free at ${SITE_URL}/zone-gph-runtime/`,

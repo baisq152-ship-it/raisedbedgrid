@@ -1,4 +1,5 @@
 import { PARTS_CATALOG, type PartId } from '../data/parts-catalog';
+import { resolvePartUnitPriceUsd, type CustomPartPrices } from '../lib/price-store';
 import { SITE_URL } from '../data/site';
 import type { UnitSystem } from '../lib/unit-store';
 import {
@@ -6,6 +7,8 @@ import {
   GALLONS_PER_SQFT_INCH,
   QUARTER_INCH_LIMITS,
   SOIL_SPECS,
+  evaluateSoilRunoff,
+  type CycleSoakRecommendation,
   type SoilType,
 } from './standards';
 import {
@@ -68,7 +71,7 @@ export interface AgronomicAdvisory {
     | 'DRY_SPOTS_DETECTED'
     | 'MAX_RUN_LENGTH_EXCEEDED'
     | 'MAX_LATERAL_FLOW_EXCEEDED'
-    | 'CLAY_RUNOFF_RISK';
+    | 'SOIL_RUNOFF_RISK';
   severity: AdvisorySeverity;
   title: string;
   message: string;
@@ -116,9 +119,16 @@ export interface DripGridResult {
   overlapPct: number;
   drySpots: DrySpotPoint[];
   recommendedSpacingIn: EmitterSpacingIn;
+  recommendedFlowGph: EmitterFlowGph;
+  maxRecommendedSpacingIn: number;
+  exceedsMaxRecommendedSpacing: boolean;
   lateralRunLengthFt: number;
   flowPerLateralGph: number;
   totalFlowGph: number;
+  applicationRateInPerHr: number;
+  soilIntakeRateInPerHr: number;
+  exceedsSoilIntake: boolean;
+  cycleSoak: CycleSoakRecommendation;
   exceedsMaxRunLength: boolean;
   exceedsMaxLateralFlow: boolean;
   runtimeMinutesForQuarterInch: number;
@@ -149,13 +159,29 @@ function buildCenteredPositions(spanIn: number, count: number, spacingIn: number
   return positions;
 }
 
-function getRecommendedSpacing(soilType: SoilType): EmitterSpacingIn {
-  if (soilType === 'sand') return 6;
-  if (soilType === 'loam') return 12;
-  return 18;
+function getRecommendedEmitterConfig(soilType: SoilType): {
+  spacingIn: EmitterSpacingIn;
+  flowGph: EmitterFlowGph;
+} {
+  const spec = SOIL_SPECS[soilType];
+  // 黏土入渗极慢，优先采用最大推荐间距（18"）配 0.5 GPH 以避免径流；沙土/壤土在限值内取全覆盖间距
+  if (soilType === 'clay') {
+    const clayCandidates: EmitterSpacingIn[] = [18, 12, 9, 6];
+    const spacingIn = clayCandidates.find((sp) => sp <= spec.maxRecommendedSpacingIn) ?? 18;
+    return { spacingIn, flowGph: 0.5 };
+  }
+  const fullOverlapTarget = Math.floor(spec.wettingDiameterIn / Math.SQRT2);
+  const candidates: EmitterSpacingIn[] = [18, 12, 9, 6];
+  const spacingIn =
+    candidates.find((sp) => sp <= spec.maxRecommendedSpacingIn && sp <= fullOverlapTarget) ??
+    (spec.maxRecommendedSpacingIn <= 9 ? 6 : 12);
+  return { spacingIn, flowGph: 0.5 };
 }
 
-export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
+export function calculateDripGrid(
+  rawInput: DripGridInput,
+  customPrices?: CustomPartPrices
+): DripGridResult {
   const bedShape: BedShape =
     rawInput.bedShape === 'l-shape' || rawInput.bedShape === 'u-shape'
       ? rawInput.bedShape
@@ -553,11 +579,23 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
   const exceedsMaxRunLength = lateralRunLengthFt > QUARTER_INCH_LIMITS.maxLengthFt;
   const exceedsMaxLateralFlow = flowPerLateralGph > QUARTER_INCH_LIMITS.maxFlowGph;
 
-  // Irrigation runtime estimates
+  // Irrigation runtime & soil intake evaluation
   const gallonsPerQuarterInch = interiorAreaSqFt * 0.25 * GALLONS_PER_SQFT_INCH;
   const runtimeMinutesForQuarterInch =
     totalFlowGph > 0 ? Math.max(1, Math.round((gallonsPerQuarterInch / totalFlowGph) * 60)) : 0;
   const runtimeMinutesForOneInchWeekly = runtimeMinutesForQuarterInch * 4;
+
+  const applicationRateInPerHr = Number(
+    (totalFlowGph / Math.max(0.5, interiorAreaSqFt * GALLONS_PER_SQFT_INCH)).toFixed(2)
+  );
+  const maxRecommendedSpacingIn = soilSpec.maxRecommendedSpacingIn;
+  const exceedsMaxRecommendedSpacing = spacing > maxRecommendedSpacingIn;
+  const cycleSoak = evaluateSoilRunoff(
+    applicationRateInPerHr,
+    input.soilType,
+    runtimeMinutesForQuarterInch
+  );
+  const { soilIntakeRateInPerHr, exceedsSoilIntake } = cycleSoak;
 
   // Hardware BOM calculations
   const manifoldFeet =
@@ -591,7 +629,8 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
 
   const bom: BomLineItem[] = quantities.map(({ partId, quantity }) => {
     const item = PARTS_CATALOG[partId];
-    const lineTotalUsd = Number((quantity * item.unitPriceUsd).toFixed(2));
+    const unitPriceUsd = resolvePartUnitPriceUsd(partId, customPrices);
+    const lineTotalUsd = Number((quantity * unitPriceUsd).toFixed(2));
     return {
       partId,
       name: item.name,
@@ -599,7 +638,7 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
       spec: item.spec,
       quantity,
       unit: item.unit,
-      unitPriceUsd: item.unitPriceUsd,
+      unitPriceUsd,
       lineTotalUsd,
       affiliateUrl: item.affiliateUrl,
     };
@@ -609,15 +648,19 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
     bom.reduce((sum, item) => sum + item.lineTotalUsd, 0).toFixed(2)
   );
 
-  const recommendedSpacingIn = getRecommendedSpacing(input.soilType);
+  const { spacingIn: recommendedSpacingIn, flowGph: recommendedFlowGph } =
+    getRecommendedEmitterConfig(input.soilType);
   const advisories: AgronomicAdvisory[] = [];
 
-  if (dryAreaPct > 5 || drySpots.length > 0) {
+  if (dryAreaPct > 5 || (drySpots.length > 0 && spacing > recommendedSpacingIn)) {
+    const maxSpacingNote = exceedsMaxRecommendedSpacing
+      ? ` (exceeds ${maxRecommendedSpacingIn}" max recommended spacing)`
+      : '';
     advisories.push({
       code: 'DRY_SPOTS_DETECTED',
       severity: 'warning',
       title: 'Dry Zones Detected Between Emitters',
-      message: `${soilSpec.label} soil spreads ${soilSpreadDiameterIn}" wide, leaving ${dryAreaPct}% un-wetted at ${spacing}" spacing. Switch to ${recommendedSpacingIn}" spacing for full overlap.`,
+      message: `${soilSpec.label} soil spreads ${soilSpreadDiameterIn}" wide, leaving ${dryAreaPct}% un-wetted at ${spacing}" spacing${maxSpacingNote}. Switch to ${recommendedSpacingIn}" spacing for full overlap.`,
     });
   }
 
@@ -639,13 +682,31 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
     });
   }
 
-  if (input.soilType === 'clay' && input.emitterFlowGph === 1.0) {
-    advisories.push({
-      code: 'CLAY_RUNOFF_RISK',
-      severity: 'warning',
-      title: 'High Flow Rate for Clay Soil',
-      message: 'Clay absorbs water slowly (~0.35 in/hr). Consider 0.5 GPH emitters to prevent surface pooling and edge runoff.',
-    });
+  if (exceedsSoilIntake) {
+    const pondingNote =
+      cycleSoak.timeToRunoffMinutes !== null
+        ? ` and begins pooling after ~${cycleSoak.timeToRunoffMinutes} min`
+        : '';
+    if (cycleSoak.mitigation === 'cycle-soak') {
+      const flowHint = input.emitterFlowGph === 1.0 ? ' or switch to 0.5 GPH emitters' : '';
+      advisories.push({
+        code: 'SOIL_RUNOFF_RISK',
+        severity: 'warning',
+        title: 'Application Rate Exceeds Soil Intake (Cycle-Soak)',
+        message: `${soilSpec.label} soil absorbs ~${soilIntakeRateInPerHr.toFixed(2)} in/hr, while this grid applies ${applicationRateInPerHr.toFixed(2)} in/hr${pondingNote}. Use cycle-soak (${cycleSoak.cycleCount} × ${cycleSoak.minutesPerCycle} min with ${cycleSoak.soakMinutesBetweenCycles} min soak)${flowHint} to prevent pooling and runoff.`,
+      });
+    } else {
+      const actionHint =
+        input.emitterFlowGph === 1.0
+          ? `Switch to ${recommendedFlowGph.toFixed(1)} GPH emitters or widen spacing to ${recommendedSpacingIn}"`
+          : `Widen emitter spacing to ${recommendedSpacingIn}"`;
+      advisories.push({
+        code: 'SOIL_RUNOFF_RISK',
+        severity: 'warning',
+        title: 'Application Rate Too Fast for Cycle-Soak',
+        message: `${soilSpec.label} soil absorbs ~${soilIntakeRateInPerHr.toFixed(2)} in/hr, while this grid applies ${applicationRateInPerHr.toFixed(2)} in/hr${pondingNote} — too fast for a practical ≥3 min timer cycle. ${actionHint} to prevent runoff.`,
+      });
+    }
   }
 
   return {
@@ -678,9 +739,16 @@ export function calculateDripGrid(rawInput: DripGridInput): DripGridResult {
     overlapPct,
     drySpots,
     recommendedSpacingIn,
+    recommendedFlowGph,
+    maxRecommendedSpacingIn,
+    exceedsMaxRecommendedSpacing,
     lateralRunLengthFt,
     flowPerLateralGph,
     totalFlowGph,
+    applicationRateInPerHr,
+    soilIntakeRateInPerHr,
+    exceedsSoilIntake,
+    cycleSoak,
     exceedsMaxRunLength,
     exceedsMaxLateralFlow,
     runtimeMinutesForQuarterInch,

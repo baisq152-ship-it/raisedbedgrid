@@ -158,4 +158,36 @@ describe('calculateRunCheck', () => {
     expect(metricReport).toContain('bar');
     expect(metricReport).toContain('L/h');
   });
+
+  it('applies custom BOM unit prices to run-check BOM and estimatedCostUsd', () => {
+    const base = calculateRunCheck({
+      totalRunLengthFt: 20,
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+      feedTopology: 'end-feed',
+      inletPressurePsi: 25,
+      elevationChangeFt: 0,
+      emitterType: 'non-pc',
+    });
+
+    const custom = calculateRunCheck(
+      {
+        totalRunLengthFt: 20,
+        emitterSpacingIn: 12,
+        emitterFlowGph: 0.5,
+        feedTopology: 'end-feed',
+        inletPressurePsi: 25,
+        elevationChangeFt: 0,
+        emitterType: 'non-pc',
+      },
+      {
+        'drip-tubing-quarter-in': 1.0,
+      }
+    );
+
+    const tubing = custom.bom.find((i) => i.partId === 'drip-tubing-quarter-in');
+    expect(tubing?.unitPriceUsd).toBe(1.0);
+    expect(tubing?.lineTotalUsd).toBe(20.0);
+    expect(custom.estimatedCostUsd).toBeGreaterThan(base.estimatedCostUsd);
+  });
 });

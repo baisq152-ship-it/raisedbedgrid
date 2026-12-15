@@ -1,4 +1,5 @@
 import { PARTS_CATALOG, type PartId } from '../data/parts-catalog';
+import { resolvePartUnitPriceUsd, type CustomPartPrices } from '../lib/price-store';
 import { SITE_URL } from '../data/site';
 import type { UnitSystem } from '../lib/unit-store';
 import { QUARTER_INCH_LIMITS } from './standards';
@@ -208,7 +209,10 @@ function evaluateStatus(
   return { lengthOk, flowOk, pressureOk, uniformityOk, status };
 }
 
-export function calculateRunCheck(rawInput: RunCheckInput): RunCheckResult {
+export function calculateRunCheck(
+  rawInput: RunCheckInput,
+  customPrices?: CustomPartPrices
+): RunCheckResult {
   const input: RunCheckInput = {
     totalRunLengthFt: clamp(rawInput.totalRunLengthFt, 4, 60),
     emitterSpacingIn: ([6, 9, 12, 18].includes(rawInput.emitterSpacingIn)
@@ -345,14 +349,15 @@ export function calculateRunCheck(rawInput: RunCheckInput): RunCheckResult {
 
   const bom: RunCheckBomItem[] = bomSpecs.map(({ partId, quantity }) => {
     const part = PARTS_CATALOG[partId];
+    const unitPriceUsd = resolvePartUnitPriceUsd(partId, customPrices);
     return {
       partId,
       name: part.name,
       shortName: part.shortName,
       quantity,
       unit: part.unit,
-      unitPriceUsd: part.unitPriceUsd,
-      lineTotalUsd: Number((quantity * part.unitPriceUsd).toFixed(2)),
+      unitPriceUsd,
+      lineTotalUsd: Number((quantity * unitPriceUsd).toFixed(2)),
     };
   });
 

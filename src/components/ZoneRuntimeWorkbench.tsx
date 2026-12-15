@@ -25,7 +25,7 @@ import {
   type ZoneRuntimeInput,
 } from '../core/zone-runtime';
 import type { EmitterFlowGph, EmitterSpacingIn } from '../core/drip-grid';
-import type { SoilType } from '../core/standards';
+import { SOIL_SPECS, type SoilType } from '../core/standards';
 import {
   formatDepthInches,
   formatDimensionFeetInches,
@@ -41,6 +41,7 @@ import {
   serializeZoneRuntimeParams,
 } from '../lib/tool-params';
 import { useUnitSystem } from '../lib/unit-store';
+import { useCustomPartPrices } from '../lib/price-store';
 import ZoneRuntimeSvg from './ZoneRuntimeSvg';
 import DownloadPngButton from './DownloadPngButton';
 import RelatedToolsBar from './RelatedToolsBar';
@@ -81,6 +82,7 @@ function sliderStyle(value: number, min: number, max: number): CSSProperties {
 
 export default function ZoneRuntimeWorkbench() {
   const [unit] = useUnitSystem();
+  const { customPrices } = useCustomPartPrices();
   const svgStageRef = useRef<HTMLDivElement>(null);
   const [input, setInputRaw] = useState<ZoneRuntimeInput>(INITIAL_INPUT);
   const [copied, setCopied] = useState(false);
@@ -126,7 +128,7 @@ export default function ZoneRuntimeWorkbench() {
 
   useEffect(() => registerActiveShareUrlProvider(getShareUrl), [getShareUrl]);
 
-  const result = useMemo(() => calculateZoneRuntime(input), [input]);
+  const result = useMemo(() => calculateZoneRuntime(input, customPrices), [input, customPrices]);
 
   const handleAddBed = () => {
     if (input.beds.length >= 8) return;
@@ -470,7 +472,11 @@ export default function ZoneRuntimeWorkbench() {
               <div className="flex items-baseline justify-between gap-2">
                 <dt className="text-[#46504A]">• Timer Runtime:</dt>
                 <dd data-testid="zone-timer-minutes" className="font-mono-num font-semibold text-[#1C2520]">
-                  {result.zoneMinutesPerSession} min/session
+                  {result.zoneCycleSoak.mitigation === 'cycle-soak'
+                    ? `${result.zoneCycleSoak.cycleCount} × ${result.zoneCycleSoak.minutesPerCycle} min (cycle-soak)`
+                    : result.zoneCycleSoak.mitigation === 'reduce-rate'
+                      ? `${result.zoneMinutesPerSession} min (reduce GPH/grid)`
+                      : `${result.zoneMinutesPerSession} min/session`}
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-2">
@@ -575,14 +581,34 @@ export default function ZoneRuntimeWorkbench() {
           </p>
         </div>
 
-        <div className="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-4">
-          <span className="text-[12.5px] font-semibold text-[#1C2520]">Recommended Timer</span>
+        <div
+          className={`rounded-[10px] border p-4 ${
+            result.hasRunoffRisk
+              ? 'border-[#C86D51] bg-[#FDF8F6]'
+              : 'border-[#DDD7CC] bg-[#FAF9F5]'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[12.5px] font-semibold text-[#1C2520]">
+              {result.zoneCycleSoak.mitigation === 'cycle-soak'
+                ? 'Cycle-Soak Timer'
+                : result.zoneCycleSoak.mitigation === 'reduce-rate'
+                  ? 'Reduce Flow / Grid'
+                  : 'Recommended Timer'}
+            </span>
+            {result.hasRunoffRisk && <AlertTriangle className="w-4 h-4 text-[#C86D51]" />}
+          </div>
           <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
-            {result.zoneMinutesPerSession} min
+            {result.zoneCycleSoak.mitigation === 'cycle-soak'
+              ? `${result.zoneCycleSoak.cycleCount} × ${result.zoneCycleSoak.minutesPerCycle} min`
+              : `${result.zoneMinutesPerSession} min`}
           </div>
           <p className="mt-1 text-[12.5px] text-[#5A645E] font-mono-num">
-            Run {input.wateringDaysPerWeek} days/wk to deliver{' '}
-            {formatDepthInches(input.weeklyTargetInches, unit)}
+            {result.zoneCycleSoak.mitigation === 'cycle-soak'
+              ? `Total ${result.zoneMinutesPerSession} min • ${result.zoneCycleSoak.soakMinutesBetweenCycles} min soak between cycles`
+              : result.zoneCycleSoak.mitigation === 'reduce-rate'
+                ? 'Ponds too fast for ≥3 min cycles; use 0.5 GPH or wider spacing'
+                : `Run ${input.wateringDaysPerWeek} days/wk to deliver ${formatDepthInches(input.weeklyTargetInches, unit)}`}
           </p>
         </div>
 
@@ -614,6 +640,50 @@ export default function ZoneRuntimeWorkbench() {
           </p>
         </div>
       </section>
+
+      {result.hasRunoffRisk && (
+        <div
+          role="status"
+          className="no-print flex items-start gap-3 rounded-[10px] border border-[#C86D51] bg-[#FDF8F6] px-4 py-3 text-[13px] text-[#1C2520]"
+        >
+          <AlertTriangle className="w-4 h-4 text-[#C86D51] shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <div className="font-semibold text-[#8F3E27]">
+              {result.zoneCycleSoak.mitigation === 'cycle-soak'
+                ? 'Cycle-Soak Recommended: Application Rate Exceeds Soil Intake'
+                : 'Application Rate Too Fast for Cycle-Soak'}
+            </div>
+            <p className="text-[#46504A]">
+              {result.zoneCycleSoak.mitigation === 'cycle-soak' ? (
+                <>
+                  {result.runoffBedNames.join(', ')} apply water faster than the soil absorbs it.
+                  Split each{' '}
+                  <span className="font-mono-num font-semibold">
+                    {result.zoneMinutesPerSession} min
+                  </span>{' '}
+                  session into{' '}
+                  <span className="font-mono-num font-semibold">
+                    {result.zoneCycleSoak.cycleCount} &times; {result.zoneCycleSoak.minutesPerCycle}{' '}
+                    min
+                  </span>{' '}
+                  cycles with a{' '}
+                  <span className="font-mono-num font-semibold">
+                    {result.zoneCycleSoak.soakMinutesBetweenCycles} min
+                  </span>{' '}
+                  soak pause between cycles to prevent edge runoff.
+                </>
+              ) : (
+                <>
+                  {result.runoffBedNames.join(', ')} pond too quickly for a practical &ge;3 min
+                  timer cycle. Switch those beds to{' '}
+                  <span className="font-mono-num font-semibold">{formatFlow(0.5, unit)}</span>{' '}
+                  emitters or widen emitter spacing to prevent runoff.
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Per-Bed Breakdown Table */}
       <section className="no-print rounded-[10px] border border-[#DDD7CC] bg-white overflow-hidden">
@@ -649,10 +719,31 @@ export default function ZoneRuntimeWorkbench() {
                     {formatFlow(bed.flowGph, unit)}
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono-num text-[#46504A]">
-                    {formatPrecipRate(bed.applicationRateInPerHr, unit)}
+                    <div>{formatPrecipRate(bed.applicationRateInPerHr, unit)}</div>
+                    <div
+                      className={`text-[11px] ${
+                        bed.exceedsSoilIntake ? 'text-[#8F3E27] font-semibold' : 'text-[#5A645E]'
+                      }`}
+                    >
+                      vs {formatPrecipRate(bed.soilIntakeRateInPerHr, unit)} {SOIL_SPECS[bed.soilType].label.toLowerCase()} intake
+                    </div>
                   </td>
                   <td className="py-2.5 pl-3 pr-5 text-right font-mono-num font-medium text-[#1C2520]">
-                    {bed.minutesPerSession} min
+                    {bed.cycleSoak.mitigation === 'cycle-soak' ? (
+                      <div>
+                        <span className="text-[#8F3E27] font-semibold">
+                          {bed.cycleSoak.cycleCount} &times; {bed.cycleSoak.minutesPerCycle} min
+                        </span>
+                        <div className="text-[11px] text-[#8F3E27]">Cycle-Soak</div>
+                      </div>
+                    ) : bed.cycleSoak.mitigation === 'reduce-rate' ? (
+                      <div>
+                        <span className="text-[#8F3E27] font-semibold">{bed.minutesPerSession} min</span>
+                        <div className="text-[11px] text-[#8F3E27]">Reduce GPH/Grid</div>
+                      </div>
+                    ) : (
+                      `${bed.minutesPerSession} min`
+                    )}
                   </td>
                 </tr>
               ))}

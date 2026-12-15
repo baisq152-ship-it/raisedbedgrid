@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   ExternalLink,
   ArrowRight,
+  RotateCcw,
 } from 'lucide-react';
 import {
   calculateDripGrid,
@@ -30,6 +31,7 @@ import {
   formatFlow,
   formatInches,
   formatLength,
+  formatPrecipRate,
   formatTubingLength,
 } from '../core/units';
 import {
@@ -41,6 +43,14 @@ import {
   serializeDripGridParams,
 } from '../lib/tool-params';
 import { useUnitSystem } from '../lib/unit-store';
+import {
+  fromDisplayUnitPrice,
+  getUnitPriceSuffix,
+  sanitizeUnitPrice,
+  toDisplayUnitPrice,
+  useCustomPartPrices,
+} from '../lib/price-store';
+import type { PartId } from '../data/parts-catalog';
 import BlueprintSvg from './BlueprintSvg';
 import DownloadPngButton from './DownloadPngButton';
 import RelatedToolsBar from './RelatedToolsBar';
@@ -75,12 +85,18 @@ export default function DripGridPlanner({
   syncUrl = true,
 }: DripGridPlannerProps = {}) {
   const [unit] = useUnitSystem();
+  const { customPrices, setPartPrice, resetPartPrice, resetAllPrices } = useCustomPartPrices();
   const [input, setInputRaw] = useState<DripGridInput>(() => ({ ...DEFAULT_INPUT, ...initialInput }));
   const [copiedParts, setCopiedParts] = useState(false);
   const [ownedParts, setOwnedParts] = useState<Record<string, boolean>>({});
+  const [draftPrices, setDraftPrices] = useState<Partial<Record<PartId, string>>>({});
   const svgStageRef = useRef<HTMLDivElement>(null);
   const isDirtyRef = useRef(false);
   const HeadingTag = headingTag;
+
+  useEffect(() => {
+    setDraftPrices({});
+  }, [unit]);
 
   const setInput = useCallback((updater: SetStateAction<DripGridInput>) => {
     isDirtyRef.current = true;
@@ -118,7 +134,43 @@ export default function DripGridPlanner({
 
   useEffect(() => registerActiveShareUrlProvider(getShareUrl), [getShareUrl]);
 
-  const result = useMemo(() => calculateDripGrid(input), [input]);
+  const result = useMemo(() => calculateDripGrid(input, customPrices), [input, customPrices]);
+
+  const customizedBomCount = useMemo(
+    () => result.bom.filter((item) => customPrices[item.partId] !== undefined).length,
+    [result.bom, customPrices]
+  );
+
+  const handlePriceChange = (
+    partId: PartId,
+    partUnit: 'ft' | 'pcs' | 'unit',
+    rawValue: string
+  ) => {
+    setDraftPrices((prev) => ({ ...prev, [partId]: rawValue }));
+    if (rawValue.trim() === '') return;
+    const parsed = sanitizeUnitPrice(rawValue);
+    if (parsed !== null) {
+      setPartPrice(partId, fromDisplayUnitPrice(parsed, partUnit, unit));
+    }
+  };
+
+  const handlePriceBlur = (partId: PartId) => {
+    const draft = draftPrices[partId];
+    if (draft !== undefined && draft.trim() === '') {
+      resetPartPrice(partId);
+    }
+    setDraftPrices((prev) => {
+      if (!(partId in prev)) return prev;
+      const next = { ...prev };
+      delete next[partId];
+      return next;
+    });
+  };
+
+  const handleResetAllPrices = () => {
+    setDraftPrices({});
+    resetAllPrices();
+  };
 
   const ownedCount = useMemo(
     () => result.bom.filter((item) => Boolean(ownedParts[item.partId])).length,
@@ -518,6 +570,9 @@ export default function DripGridPlanner({
                   {unit === 'metric' ? 'Clay (61 cm Wetting Spread)' : 'Clay (24" Wetting Spread)'}
                 </option>
               </select>
+              <p className="mt-1 text-[11.5px] font-mono-num text-[#5A645E]">
+                Intake rate: {formatPrecipRate(result.soilIntakeRateInPerHr, unit)}
+              </p>
             </div>
 
             <div>
@@ -543,6 +598,15 @@ export default function DripGridPlanner({
                 <option value={12}>{unit === 'metric' ? '30 cm (Loam Grid)' : '12 in'}</option>
                 <option value={18}>{unit === 'metric' ? '46 cm (Clay Wide)' : '18 in'}</option>
               </select>
+              <p
+                className={`mt-1 text-[11.5px] font-mono-num ${
+                  result.exceedsMaxRecommendedSpacing ? 'text-[#8F3E27] font-medium' : 'text-[#5A645E]'
+                }`}
+              >
+                {result.exceedsMaxRecommendedSpacing
+                  ? `Exceeds ${formatInches(result.maxRecommendedSpacingIn, unit)} max for ${SOIL_SPECS[input.soilType].label} soil`
+                  : `Max recommended for ${SOIL_SPECS[input.soilType].label}: ${formatInches(result.maxRecommendedSpacingIn, unit)}`}
+              </p>
             </div>
 
             <div>
@@ -757,53 +821,65 @@ export default function DripGridPlanner({
       {/* Live Agronomic Diagnostics Strip */}
       <section aria-label="Agronomic Diagnostics" className="no-print grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* 1. Wetting Coverage & Dry-Spot Alert */}
-        <div
-          className={`rounded-[10px] border p-4 ${
-            result.drySpots.length > 0
-              ? 'border-[#C86D51] bg-[#FDF8F6]'
-              : 'border-[#DDD7CC] bg-[#FAF9F5]'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[12.5px] font-semibold text-[#1C2520]">
-              Wetting Coverage
-            </span>
-            {result.drySpots.length > 0 ? (
-              <AlertTriangle className="w-4 h-4 text-[#C86D51] shrink-0" />
-            ) : (
-              <CheckCircle2 className="w-4 h-4 text-[#1E3A2F] shrink-0" />
-            )}
-          </div>
-          <div
-            data-testid="coverage-value"
-            className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]"
-          >
-            {result.wettingCoveragePct}%
-          </div>
-          {result.drySpots.length > 0 ? (
-            <div className="mt-1.5 space-y-2">
-              <p className="text-[12.5px] leading-snug text-[#8F3E27]">
-                {result.dryAreaPct}% dry gap detected in {SOIL_SPECS[input.soilType].label} soil.
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  setInput((prev) => ({
-                    ...prev,
-                    emitterSpacingIn: result.recommendedSpacingIn,
-                  }))
-                }
-                className="inline-flex items-center gap-1 rounded-[6px] bg-[#C86D51] px-2.5 py-1 text-[12px] font-medium text-white hover:bg-[#B25A3F] transition-colors cursor-pointer"
+        {(() => {
+          const hasDryZoneWarning = result.advisories.some(
+            (a) => a.code === 'DRY_SPOTS_DETECTED'
+          );
+          return (
+            <div
+              className={`rounded-[10px] border p-4 ${
+                hasDryZoneWarning
+                  ? 'border-[#C86D51] bg-[#FDF8F6]'
+                  : 'border-[#DDD7CC] bg-[#FAF9F5]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12.5px] font-semibold text-[#1C2520]">
+                  Wetting Coverage
+                </span>
+                {hasDryZoneWarning ? (
+                  <AlertTriangle className="w-4 h-4 text-[#C86D51] shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-[#1E3A2F] shrink-0" />
+                )}
+              </div>
+              <div
+                data-testid="coverage-value"
+                className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]"
               >
-                Apply {formatInches(result.recommendedSpacingIn, unit)} Grid
-              </button>
+                {result.wettingCoveragePct}%
+              </div>
+              {hasDryZoneWarning ? (
+                <div className="mt-1.5 space-y-2">
+                  <p className="text-[12.5px] leading-snug text-[#8F3E27]">
+                    {result.dryAreaPct}% dry gap detected in {SOIL_SPECS[input.soilType].label}{' '}
+                    soil.
+                  </p>
+                  {input.emitterSpacingIn !== result.recommendedSpacingIn && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInput((prev) => ({
+                          ...prev,
+                          emitterSpacingIn: result.recommendedSpacingIn,
+                        }))
+                      }
+                      className="inline-flex items-center gap-1 rounded-[6px] bg-[#C86D51] px-2.5 py-1 text-[12px] font-medium text-white hover:bg-[#B25A3F] transition-colors cursor-pointer"
+                    >
+                      Apply {formatInches(result.recommendedSpacingIn, unit)} Grid
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-1 text-[12.5px] text-[#5A645E]">
+                  {result.dryAreaPct > 0
+                    ? `Near-complete overlap (${result.dryAreaPct}% minor edge gap).`
+                    : `Full lateral overlap (${result.overlapPct}% double-wetted).`}
+                </p>
+              )}
             </div>
-          ) : (
-            <p className="mt-1 text-[12.5px] text-[#5A645E]">
-              Full lateral overlap ({result.overlapPct}% double-wetted).
-            </p>
-          )}
-        </div>
+          );
+        })()}
 
         {/* 2. 1/4" Run Length & Flow Safety */}
         <div
@@ -837,11 +913,21 @@ export default function DripGridPlanner({
           </p>
         </div>
 
-        {/* 3. Recommended Drip Runtime */}
-        <div className="rounded-[10px] border border-[#DDD7CC] bg-[#FAF9F5] p-4">
+        {/* 3. Recommended Drip Runtime & Soil Intake Check */}
+        <div
+          className={`rounded-[10px] border p-4 ${
+            result.exceedsSoilIntake
+              ? 'border-[#C86D51] bg-[#FDF8F6]'
+              : 'border-[#DDD7CC] bg-[#FAF9F5]'
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[12.5px] font-semibold text-[#1C2520]">
-              Est. Timer Runtime
+              {result.cycleSoak.mitigation === 'cycle-soak'
+                ? 'Cycle-Soak Runtime'
+                : result.cycleSoak.mitigation === 'reduce-rate'
+                  ? 'Reduce Flow / Grid'
+                  : 'Est. Timer Runtime'}
             </span>
             <a
               href={zoneGphHref}
@@ -850,13 +936,88 @@ export default function DripGridPlanner({
               Zone Tool <ArrowRight className="w-3 h-3" />
             </a>
           </div>
-          <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
-            {result.runtimeMinutesForQuarterInch} min
-            <span className="text-[13px] font-normal text-[#5A645E]"> / 0.25&quot; soak</span>
-          </div>
-          <p className="mt-1 text-[12.5px] text-[#5A645E] font-mono-num">
-            ~{result.runtimeMinutesForOneInchWeekly} min/week for 1.0&quot; crop demand
-          </p>
+          {result.cycleSoak.mitigation === 'cycle-soak' ? (
+            <>
+              <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
+                {result.cycleSoak.cycleCount} &times; {result.cycleSoak.minutesPerCycle} min
+                <span className="text-[13px] font-normal text-[#8F3E27]"> cycle-soak</span>
+              </div>
+              <p className="mt-1 text-[12px] leading-snug text-[#8F3E27]">
+                {formatPrecipRate(result.applicationRateInPerHr, unit)} ponds after ~
+                {result.cycleSoak.timeToRunoffMinutes} min ({formatPrecipRate(result.soilIntakeRateInPerHr, unit)}{' '}
+                intake) &mdash; rest {result.cycleSoak.soakMinutesBetweenCycles} min between cycles.
+              </p>
+              {input.emitterFlowGph === 1.0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInput((prev) => ({
+                      ...prev,
+                      emitterFlowGph: 0.5,
+                    }))
+                  }
+                  className="mt-2 inline-flex items-center gap-1 rounded-[6px] bg-[#C86D51] px-2.5 py-1 text-[12px] font-medium text-white hover:bg-[#B25A3F] transition-colors cursor-pointer"
+                >
+                  Switch to {formatFlow(0.5, unit)}
+                </button>
+              )}
+            </>
+          ) : result.cycleSoak.mitigation === 'reduce-rate' ? (
+            <>
+              <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
+                {formatPrecipRate(result.applicationRateInPerHr, unit)}
+                <span className="text-[13px] font-normal text-[#8F3E27]">
+                  {' '}
+                  (ponds ~{result.cycleSoak.timeToRunoffMinutes}m)
+                </span>
+              </div>
+              <p className="mt-1 text-[12px] leading-snug text-[#8F3E27]">
+                Too fast for a &ge;3 min timer cycle ({formatPrecipRate(result.soilIntakeRateInPerHr, unit)}{' '}
+                {SOIL_SPECS[input.soilType].label} intake). Lower emitter flow or widen spacing.
+              </p>
+              {input.emitterFlowGph === 1.0 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setInput((prev) => ({
+                      ...prev,
+                      emitterFlowGph: 0.5,
+                    }))
+                  }
+                  className="mt-2 inline-flex items-center gap-1 rounded-[6px] bg-[#C86D51] px-2.5 py-1 text-[12px] font-medium text-white hover:bg-[#B25A3F] transition-colors cursor-pointer"
+                >
+                  Switch to {formatFlow(0.5, unit)}
+                </button>
+              ) : (
+                input.emitterSpacingIn < result.recommendedSpacingIn && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInput((prev) => ({
+                        ...prev,
+                        emitterSpacingIn: result.recommendedSpacingIn,
+                      }))
+                    }
+                    className="mt-2 inline-flex items-center gap-1 rounded-[6px] bg-[#C86D51] px-2.5 py-1 text-[12px] font-medium text-white hover:bg-[#B25A3F] transition-colors cursor-pointer"
+                  >
+                    Apply {formatInches(result.recommendedSpacingIn, unit)} Grid
+                  </button>
+                )
+              )}
+            </>
+          ) : (
+            <>
+              <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
+                {result.runtimeMinutesForQuarterInch} min
+                <span className="text-[13px] font-normal text-[#5A645E]"> / 0.25&quot; soak</span>
+              </div>
+              <p className="mt-1 text-[12px] text-[#5A645E] font-mono-num">
+                {formatPrecipRate(result.applicationRateInPerHr, unit)} vs{' '}
+                {formatPrecipRate(result.soilIntakeRateInPerHr, unit)} intake &bull; ~
+                {result.runtimeMinutesForOneInchWeekly} min/wk
+              </p>
+            </>
+          )}
         </div>
 
         {/* 4. Interior Area & Soil Volume */}
@@ -897,13 +1058,25 @@ export default function DripGridPlanner({
               Hardware Store Bill of Materials (BOM)
             </h2>
             <p className="text-[13px] text-[#5A645E]">
-              Check off parts you already own in your shed to update your remaining hardware budget.
+              Check off parts you already own or edit unit prices to match your local hardware store.
             </p>
           </div>
-          <div className="text-right font-mono-num">
-            <div className="text-[12px] text-[#5A645E]">Remaining Est. Cost</div>
-            <div className="text-[18px] font-semibold text-[#1E3A2F]">
-              ${remainingCostUsd.toFixed(2)}
+          <div className="flex items-center gap-4">
+            {customizedBomCount > 0 && (
+              <button
+                type="button"
+                onClick={handleResetAllPrices}
+                className="inline-flex items-center gap-1.5 rounded-[7px] border border-[#DDD7CC] bg-white px-2.5 py-1.5 text-[12px] font-medium text-[#46504A] hover:border-[#1E3A2F] hover:text-[#1E3A2F] transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Prices ({customizedBomCount})</span>
+              </button>
+            )}
+            <div className="text-right font-mono-num">
+              <div className="text-[12px] text-[#5A645E]">Remaining Est. Cost</div>
+              <div className="text-[18px] font-semibold text-[#1E3A2F]">
+                ${remainingCostUsd.toFixed(2)}
+              </div>
             </div>
           </div>
         </div>
@@ -922,6 +1095,10 @@ export default function DripGridPlanner({
             <tbody className="divide-y divide-[#DDD7CC]/70">
               {result.bom.map((item) => {
                 const isOwned = Boolean(ownedParts[item.partId]);
+                const isCustomPrice = customPrices[item.partId] !== undefined;
+                const displayUnitPrice = toDisplayUnitPrice(item.unitPriceUsd, item.unit, unit);
+                const priceInputValue = draftPrices[item.partId] ?? displayUnitPrice.toFixed(2);
+                const priceSuffix = getUnitPriceSuffix(item.unit, unit);
                 return (
                   <tr
                     key={item.partId}
@@ -953,6 +1130,43 @@ export default function DripGridPlanner({
                           </a>
                         )}
                       </div>
+                      {/* Mobile Inline Unit Price Editor */}
+                      <div className="mt-2 flex items-center gap-1.5 sm:hidden font-mono-num text-[12px] text-[#5A645E]">
+                        <span>Unit:</span>
+                        <label className="inline-flex items-center gap-1 rounded-[6px] border border-[#DDD7CC] bg-white px-2 py-0.5 focus-within:border-[#1E3A2F]">
+                          <span className="text-[#5A645E]">$</span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={priceInputValue}
+                            onChange={(e) =>
+                              handlePriceChange(item.partId, item.unit, e.target.value)
+                            }
+                            onBlur={() => handlePriceBlur(item.partId)}
+                            aria-label={`Unit price for ${item.shortName}`}
+                            className="w-16 bg-transparent text-right text-[#1C2520] focus:outline-none"
+                          />
+                          <span className="text-[11px] text-[#5A645E]">{priceSuffix}</span>
+                        </label>
+                        {isCustomPrice && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDraftPrices((prev) => {
+                                const next = { ...prev };
+                                delete next[item.partId];
+                                return next;
+                              });
+                              resetPartPrice(item.partId);
+                            }}
+                            title="Reset to default price"
+                            aria-label={`Reset price for ${item.shortName}`}
+                            className="p-1 text-[#5A645E] hover:text-[#1E3A2F] cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 px-3 text-right font-mono-num font-semibold text-[#1C2520] whitespace-nowrap">
                       {item.unit === 'ft'
@@ -960,7 +1174,47 @@ export default function DripGridPlanner({
                         : `${item.quantity} ${item.unit}`}
                     </td>
                     <td className="py-3 px-3 text-right font-mono-num text-[#5A645E] hidden sm:table-cell whitespace-nowrap">
-                      ${item.unitPriceUsd.toFixed(2)}
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <label
+                          className={`inline-flex items-center gap-1 rounded-[6px] border px-2 py-1 focus-within:border-[#1E3A2F] ${
+                            isCustomPrice
+                              ? 'border-[#1E3A2F]/60 bg-[#FAF9F5]'
+                              : 'border-[#DDD7CC] bg-white'
+                          }`}
+                        >
+                          <span className="text-[12px] text-[#5A645E]">$</span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={priceInputValue}
+                            onChange={(e) =>
+                              handlePriceChange(item.partId, item.unit, e.target.value)
+                            }
+                            onBlur={() => handlePriceBlur(item.partId)}
+                            aria-label={`Unit price for ${item.shortName}`}
+                            className="w-16 bg-transparent text-right text-[12.5px] font-medium text-[#1C2520] focus:outline-none"
+                          />
+                          <span className="text-[11px] text-[#5A645E]">{priceSuffix}</span>
+                        </label>
+                        {isCustomPrice && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDraftPrices((prev) => {
+                                const next = { ...prev };
+                                delete next[item.partId];
+                                return next;
+                              });
+                              resetPartPrice(item.partId);
+                            }}
+                            title="Reset to default price"
+                            aria-label={`Reset price for ${item.shortName}`}
+                            className="p-1 text-[#5A645E] hover:text-[#1E3A2F] cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 pl-3 pr-5 text-right font-mono-num font-medium text-[#1C2520] whitespace-nowrap">
                       ${item.lineTotalUsd.toFixed(2)}
