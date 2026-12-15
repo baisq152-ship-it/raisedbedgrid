@@ -1,6 +1,6 @@
 import type { LumberCutResult, PackedBoard } from '../core/lumber-cut';
 import type { UnitSystem } from '../lib/unit-store';
-import { formatDimensionFeetInches, formatInches } from '../core/units';
+import { formatDimensionFeetInches, formatInches, formatTubingLength } from '../core/units';
 
 interface LumberCutSvgProps {
   result: LumberCutResult;
@@ -197,8 +197,9 @@ export default function LumberCutSvg({ result, unit }: LumberCutSvgProps) {
 
       {/* Lower Panel: 1D Stock Board Nesting Diagram */}
       <text x="52" y="272" fontSize="11" fontWeight="700" fill="#5A645E" letterSpacing="0.06em">
-        1D STOCK BOARD NESTING ({stockBoards.length} &times; {input.stockLengthFt}&apos; BOARDS,{' '}
-        {fmtCut(input.kerfIn)} KERF)
+        1D STOCK BOARD NESTING ({stockBoards.length} &times;{' '}
+        {formatTubingLength(input.stockLengthFt, unit).toUpperCase()} BOARDS, {fmtCut(input.kerfIn)}{' '}
+        KERF)
       </text>
 
       {grouped.map((grp, gIdx) => {
@@ -276,7 +277,7 @@ export default function LumberCutSvg({ result, unit }: LumberCutSvgProps) {
         </text>
         <line x1="322" y1="6" x2="322" y2="22" stroke="#DDD7CC" />
         <text x="336" y="18" fontSize="11" fill="#1C2520" className="font-mono-num">
-          Total: {stockBoards.length} Boards @ {input.stockLengthFt}&apos;
+          Total: {stockBoards.length} Boards @ {formatTubingLength(input.stockLengthFt, unit)}
         </text>
       </g>
     </svg>

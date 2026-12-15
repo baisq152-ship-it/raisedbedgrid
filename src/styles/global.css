@@ -179,10 +179,6 @@
     display: block !important;
   }
 
-  .no-print {
-    display: none !important;
-  }
-
   .print-blueprint-wrapper {
     display: block !important;
     width: 100% !important;

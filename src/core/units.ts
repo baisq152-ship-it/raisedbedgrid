@@ -127,3 +127,33 @@ export function formatWeightLbs(lbs: number, unit: UnitSystem): string {
   }
   return `${Math.round(lbs)} lbs`;
 }
+
+export function formatAreaSqFt(sqFt: number, unit: UnitSystem): string {
+  if (unit === 'metric') {
+    return `${(sqFt * 0.09290304).toFixed(1)} m²`;
+  }
+  return `${Number.isInteger(sqFt) ? sqFt : Number(sqFt.toFixed(2))} sq ft`;
+}
+
+export function formatBulkSoilVolume(cuFt: number, unit: UnitSystem): string {
+  if (unit === 'metric') {
+    return `${(cuFt * 0.0283168466).toFixed(2)} m³`;
+  }
+  return `${Number((cuFt / 27).toFixed(2))} cu yd`;
+}
+
+export function formatBagSize(bagSizeCuFt: number, unit: UnitSystem): string {
+  if (unit === 'metric') {
+    return `${Math.round(cuFtToLiters(bagSizeCuFt))} L`;
+  }
+  return `${bagSizeCuFt} cu ft`;
+}
+
+export function formatBedDims(widthFt: number, lengthFt: number, unit: UnitSystem): string {
+  if (unit === 'metric') {
+    const wCm = Math.round(inchesToCm(feetToInches(widthFt)));
+    const lCm = Math.round(inchesToCm(feetToInches(lengthFt)));
+    return `${wCm} × ${lCm} cm`;
+  }
+  return `${widthFt}' × ${lengthFt}'`;
+}

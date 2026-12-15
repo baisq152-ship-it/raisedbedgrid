@@ -1,6 +1,13 @@
 import { SITE_URL } from '../data/site';
 import type { UnitSystem } from '../lib/unit-store';
-import { formatDimensionFeetInches, formatInches, formatVolumeSoil, formatWeightLbs } from './units';
+import {
+  formatBagSize,
+  formatBulkSoilVolume,
+  formatDimensionFeetInches,
+  formatInches,
+  formatVolumeSoil,
+  formatWeightLbs,
+} from './units';
 
 export type SoilRecipeId = 'mels-mix' | 'topsoil-compost' | 'container-light';
 export type BedCornerStyle = 'square' | 'rounded';
@@ -88,14 +95,21 @@ function clamp(val: number, min: number, max: number): number {
 }
 
 export function calculateSoilMix(rawInput: SoilMixInput): SoilMixResult {
+  const heightIn = clamp(rawInput.heightIn, 6, 36);
+  const topHeadspaceIn = clamp(rawInput.topHeadspaceIn, 0, 4);
+  const maxBottomFillerIn = Math.max(
+    0,
+    Math.min(16, Number((heightIn - topHeadspaceIn - 2).toFixed(1)))
+  );
+
   const input: SoilMixInput = {
     lengthFt: clamp(rawInput.lengthFt, 2, 24),
     widthFt: clamp(rawInput.widthFt, 1.5, 8),
-    heightIn: clamp(rawInput.heightIn, 6, 36),
+    heightIn,
     bedCount: Math.round(clamp(rawInput.bedCount, 1, 12)),
     wallThicknessIn: clamp(rawInput.wallThicknessIn, 0.1, 3.5),
-    topHeadspaceIn: clamp(rawInput.topHeadspaceIn, 0, 4),
-    bottomFillerIn: clamp(rawInput.bottomFillerIn, 0, 16),
+    topHeadspaceIn,
+    bottomFillerIn: clamp(rawInput.bottomFillerIn, 0, maxBottomFillerIn),
     recipe: rawInput.recipe in SOIL_RECIPES ? rawInput.recipe : 'mels-mix',
     bagSizeCuFt: ([1.0, 1.5, 2.0].includes(rawInput.bagSizeCuFt) ? rawInput.bagSizeCuFt : 1.5) as
       | 1.0
@@ -186,7 +200,7 @@ export function formatSoilMixText(result: SoilMixResult, unit: UnitSystem): stri
     `RaisedBedGrid — Raised Bed Soil Mix & Bag Calculator`,
     `Bed: ${input.bedCount}× (${formatDimensionFeetInches(input.widthFt, unit)} × ${formatDimensionFeetInches(input.lengthFt, unit)} × ${formatInches(input.heightIn, unit)})${styleTag}`,
     `Recipe: ${SOIL_RECIPES[input.recipe].label}`,
-    `Total Soil Needed: ${formatVolumeSoil(result.totalWithSettlingCuFt, unit)} (${result.totalCubicYards} cu yd) • ${result.retailBagCount} bags @ ${input.bagSizeCuFt} cu ft`,
+    `Total Soil Needed: ${formatVolumeSoil(result.totalWithSettlingCuFt, unit)} (${formatBulkSoilVolume(result.totalWithSettlingCuFt, unit)}) • ${result.retailBagCount} bags @ ${formatBagSize(input.bagSizeCuFt, unit)}`,
     `Est. Saturated Weight: ${formatWeightLbs(result.estimatedWetWeightLbs, unit)}`,
     ``,
     `INGREDIENT BREAKDOWN:`,

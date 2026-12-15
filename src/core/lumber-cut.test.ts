@@ -85,4 +85,64 @@ describe('calculateLumberCut', () => {
     const metric = formatCutListText(result, 'metric');
     expect(metric).toContain('mm');
   });
+
+  it('updates hardware cut specs on width/joinery changes and formats hardware in metric when unit is metric', () => {
+    const butt4 = calculateLumberCut({
+      lengthFt: 8,
+      widthFt: 4,
+      boardProfile: '2x6',
+      tiers: 2,
+      joinery: 'butt-joint',
+      stockLengthFt: 8,
+      kerfIn: 0.125,
+      woodSpecies: 'cedar',
+    });
+    const butt35 = calculateLumberCut({
+      lengthFt: 8,
+      widthFt: 3.5,
+      boardProfile: '2x6',
+      tiers: 2,
+      joinery: 'butt-joint',
+      stockLengthFt: 8,
+      kerfIn: 0.125,
+      woodSpecies: 'cedar',
+    });
+    const corner4 = calculateLumberCut({
+      lengthFt: 8,
+      widthFt: 4,
+      boardProfile: '2x6',
+      tiers: 2,
+      joinery: 'corner-post',
+      stockLengthFt: 8,
+      kerfIn: 0.125,
+      woodSpecies: 'cedar',
+    });
+
+    expect(butt4.hardware[0].spec).toContain('96.0" & 45.0"');
+    expect(butt35.hardware[0].spec).toContain('96.0" & 39.0"');
+    expect(corner4.hardware[0].spec).toContain('89.0" & 41.0"');
+    expect(butt4.hardware[1].spec).toContain('interior corner/brace cuts');
+    expect(corner4.hardware[1].spec).toContain('flush corner/brace cuts');
+    expect(butt4.hardware[1].unit).toBe('stock post');
+
+    const metric = calculateLumberCut(
+      {
+        lengthFt: 8,
+        widthFt: 4,
+        boardProfile: '2x6',
+        tiers: 2,
+        joinery: 'butt-joint',
+        stockLengthFt: 8,
+        kerfIn: 0.125,
+        woodSpecies: 'cedar',
+      },
+      'metric'
+    );
+    expect(metric.hardware[0].name).toContain('2.4 m');
+    expect(metric.hardware[0].spec).toContain('38 × 140 mm');
+    expect(metric.hardware[0].spec).toContain('mm');
+    expect(metric.hardware[1].name).toContain('2.4 m');
+    expect(metric.hardware[1].spec).toContain('279 mm');
+    expect(metric.hardware[2].name).toContain('76 mm');
+  });
 });

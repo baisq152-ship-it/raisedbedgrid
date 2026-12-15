@@ -17,6 +17,10 @@ import {
   formatPrecipRate,
   formatVolumeSoil,
   formatWeightLbs,
+  formatAreaSqFt,
+  formatBulkSoilVolume,
+  formatBagSize,
+  formatBedDims,
 } from './units';
 
 describe('units conversion and formatting', () => {
@@ -70,5 +74,22 @@ describe('units conversion and formatting', () => {
     expect(formatVolumeSoil(28.5, 'metric')).toBe('807 L');
     expect(formatWeightLbs(998, 'us')).toBe('998 lbs');
     expect(formatWeightLbs(998, 'metric')).toBe('453 kg');
+  });
+
+  it('formats area, bulk soil volume, bag sizes, and bed dimensions in US and Metric', () => {
+    expect(formatAreaSqFt(32, 'us')).toBe('32 sq ft');
+    expect(formatAreaSqFt(35.06, 'us')).toBe('35.06 sq ft');
+    expect(formatAreaSqFt(32, 'metric')).toBe('3.0 m²');
+
+    expect(formatBulkSoilVolume(27, 'us')).toBe('1 cu yd');
+    expect(formatBulkSoilVolume(40.5, 'us')).toBe('1.5 cu yd');
+    expect(formatBulkSoilVolume(27, 'metric')).toBe('0.76 m³');
+
+    expect(formatBagSize(1.5, 'us')).toBe('1.5 cu ft');
+    expect(formatBagSize(1.5, 'metric')).toBe('42 L');
+    expect(formatBagSize(2.0, 'metric')).toBe('57 L');
+
+    expect(formatBedDims(4, 8, 'us')).toBe(`4' × 8'`);
+    expect(formatBedDims(4, 8, 'metric')).toBe('122 × 244 cm');
   });
 });

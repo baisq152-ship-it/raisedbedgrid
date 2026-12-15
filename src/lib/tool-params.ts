@@ -21,6 +21,12 @@ import type { SoilMixInput, SoilRecipeId } from '../core/soil-mix';
 import type { CropId } from '../core/square-foot';
 import type { SoilType } from '../core/standards';
 import type { MainlineSizeIn, ZoneBedInput, ZoneRuntimeInput } from '../core/zone-runtime';
+import {
+  formatAreaSqFt,
+  formatBedDims,
+  formatInches,
+  formatTubingLength,
+} from '../core/units';
 import { SITE_URL } from '../data/site';
 import type { UnitSystem } from './unit-store';
 
@@ -234,7 +240,9 @@ export function parseDripGridParams(
   const l = parseFiniteInRange(params, 'l', 2, 32);
   if (l !== undefined) patch.lengthFt = l;
 
-  const w = parseFiniteInRange(params, 'w', 1.5, 16);
+  const maxWidthFt =
+    patch.bedShape === 'l-shape' || patch.bedShape === 'u-shape' ? 16 : 8;
+  const w = parseFiniteInRange(params, 'w', 1.5, maxWidthFt);
   if (w !== undefined) patch.widthFt = w;
 
   const h = parseFiniteInRange(params, 'h', 6, 36);
@@ -741,7 +749,7 @@ export function buildCrossToolLinks(ctx: CrossToolContext): CrossToolLinkItem[] 
     items.push({
       id: 'drip-grid',
       label: 'Drip Grid Planner',
-      subtitle: `${baseW}' × ${baseL}' wetting & BOM`,
+      subtitle: `${formatBedDims(baseW, baseL, ctx.unit)} wetting & BOM`,
       href: buildToolHref('/', p),
     });
   }
@@ -776,8 +784,8 @@ export function buildCrossToolLinks(ctx: CrossToolContext): CrossToolLinkItem[] 
       id: 'lumber-cut',
       label: 'Lumber Cut List',
       subtitle: isNonRect
-        ? `Area-matched ${rect.widthFt}' × ${rect.lengthFt}' rect`
-        : `${rect.widthFt}' × ${rect.lengthFt}' • ${lumberSpec.tiers}× ${lumberSpec.boardProfile}`,
+        ? `Area-matched ${formatBedDims(rect.widthFt, rect.lengthFt, ctx.unit)} rect`
+        : `${formatBedDims(rect.widthFt, rect.lengthFt, ctx.unit)} • ${lumberSpec.tiers}× ${lumberSpec.boardProfile}`,
       href: buildToolHref('/lumber-cut/', p),
     });
   }
@@ -815,8 +823,8 @@ export function buildCrossToolLinks(ctx: CrossToolContext): CrossToolLinkItem[] 
       id: 'soil-mix',
       label: "Soil & Mel's Mix",
       subtitle: isNonRect
-        ? `Area-matched ${rect.widthFt}' × ${rect.lengthFt}' (${ctx.interiorAreaSqFt!.toFixed(1)} sq ft)`
-        : `${rect.widthFt}' × ${rect.lengthFt}' × ${Math.round(baseH)}" cavity`,
+        ? `Area-matched ${formatBedDims(rect.widthFt, rect.lengthFt, ctx.unit)} (${formatAreaSqFt(ctx.interiorAreaSqFt!, ctx.unit)})`
+        : `${formatBedDims(rect.widthFt, rect.lengthFt, ctx.unit)} × ${formatInches(Math.round(baseH), ctx.unit)} cavity`,
       href: buildToolHref('/soil-mix/', p),
     });
   }
@@ -850,7 +858,7 @@ export function buildCrossToolLinks(ctx: CrossToolContext): CrossToolLinkItem[] 
       id: 'square-foot',
       label: 'Square Foot Grid',
       subtitle: isNonRect
-        ? `Area-matched ${rect.widthFt}' × ${rect.lengthFt}' (${rect.widthFt * rect.lengthFt} sq)`
+        ? `Area-matched ${formatBedDims(rect.widthFt, rect.lengthFt, ctx.unit)} (${rect.widthFt * rect.lengthFt} sq)`
         : `${rect.widthFt * rect.lengthFt} squares • crop layout`,
       href: buildToolHref('/square-foot-grid/', p),
     });
@@ -865,7 +873,7 @@ export function buildCrossToolLinks(ctx: CrossToolContext): CrossToolLinkItem[] 
     items.push({
       id: 'run-check',
       label: '1/4" Run Check',
-      subtitle: `${Math.min(60, Math.max(4, Math.round(runFt)))} ft lateral PSI check`,
+      subtitle: `${formatTubingLength(Math.min(60, Math.max(4, Math.round(runFt))), ctx.unit)} lateral PSI check`,
       href: buildToolHref('/quarter-inch-run-check/', p),
     });
   }
@@ -900,8 +908,8 @@ export function buildCrossToolLinks(ctx: CrossToolContext): CrossToolLinkItem[] 
       id: 'zone-gph',
       label: 'Zone GPH & Timer',
       subtitle: isNonRect
-        ? `Area-matched ${rect.widthFt}' × ${rect.lengthFt}' timer`
-        : `${rect.widthFt}' × ${rect.lengthFt}' weekly runtime`,
+        ? `Area-matched ${formatBedDims(rect.widthFt, rect.lengthFt, ctx.unit)} timer`
+        : `${formatBedDims(rect.widthFt, rect.lengthFt, ctx.unit)} weekly runtime`,
       href: buildToolHref('/zone-gph-runtime/', p),
     });
   }

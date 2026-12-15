@@ -147,10 +147,13 @@ describe('tool-params round-trip serialization', () => {
   it('ignores malformed or invalid query params safely', () => {
     const drip = parseDripGridParams('?l=abc&w=999&soil=lava&spacing=99&flow=5&unit=bogus');
     expect(drip.patch.lengthFt).toBeUndefined();
-    expect(drip.patch.widthFt).toBe(16);
+    expect(drip.patch.widthFt).toBe(8);
     expect(drip.patch.soilType).toBeUndefined();
     expect(drip.patch.emitterSpacingIn).toBeUndefined();
     expect(drip.unit).toBeUndefined();
+
+    expect(parseDripGridParams('?shape=l-shape&w=999').patch.widthFt).toBe(16);
+    expect(parseDripGridParams('?shape=u-shape&w=999').patch.widthFt).toBe(16);
 
     const sf = parseSquareFootParams('?l=4&w=2&grid=invalid!');
     expect(sf.patch.squares).toBeUndefined();
@@ -246,6 +249,13 @@ describe('L/U-shape equivalent rectangle solver & cross-tool handoff', () => {
     expect(runLink?.href).toContain('run=8');
     expect(runLink?.href).toContain('unit=metric');
     expect(runLink?.href).not.toContain('from=');
+
+    for (const link of links) {
+      expect(link.subtitle).not.toContain(`' × `);
+      expect(link.subtitle).not.toContain('sq ft');
+      expect(link.subtitle).not.toContain(' ft ');
+      expect(link.subtitle).toMatch(/cm|m²|\bm\b/);
+    }
 
     expect(inferLumberHeightSpec(16)).toEqual({ boardProfile: '2x6', tiers: 3 });
   });

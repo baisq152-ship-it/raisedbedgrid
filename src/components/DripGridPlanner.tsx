@@ -27,6 +27,8 @@ import {
 } from '../core/drip-grid';
 import { SOIL_SPECS, type SoilType } from '../core/standards';
 import {
+  formatAreaSqFt,
+  formatDepthInches,
   formatDimensionFeetInches,
   formatFlow,
   formatInches,
@@ -1009,7 +1011,10 @@ export default function DripGridPlanner({
             <>
               <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
                 {result.runtimeMinutesForQuarterInch} min
-                <span className="text-[13px] font-normal text-[#5A645E]"> / 0.25&quot; soak</span>
+                <span className="text-[13px] font-normal text-[#5A645E]">
+                  {' '}
+                  / {formatDepthInches(0.25, unit)} soak
+                </span>
               </div>
               <p className="mt-1 text-[12px] text-[#5A645E] font-mono-num">
                 {formatPrecipRate(result.applicationRateInPerHr, unit)} vs{' '}
@@ -1034,9 +1039,7 @@ export default function DripGridPlanner({
             </a>
           </div>
           <div className="mt-1.5 font-mono-num text-[22px] font-semibold text-[#1C2520]">
-            {unit === 'metric'
-              ? `${(result.interiorAreaSqFt * 0.0929).toFixed(1)} m²`
-              : `${result.interiorAreaSqFt} sq ft`}
+            {formatAreaSqFt(result.interiorAreaSqFt, unit)}
           </div>
           <p className="mt-1 text-[12.5px] text-[#5A645E] font-mono-num">
             {unit === 'metric'
@@ -1246,7 +1249,7 @@ export default function DripGridPlanner({
         headingLabel={`${shapePrefix}${headerDims} Bed`}
         note={
           result.bedShape !== 'rectangle'
-            ? `Rectangle-only tools auto-match your ${result.interiorAreaSqFt} sq ft net soil cavity.`
+            ? `Rectangle-only tools auto-match your ${formatAreaSqFt(result.interiorAreaSqFt, unit)} net soil cavity.`
             : undefined
         }
       />

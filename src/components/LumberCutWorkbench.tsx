@@ -16,7 +16,14 @@ import {
   type LumberCutInput,
   type WoodSpecies,
 } from '../core/lumber-cut';
-import { formatDimensionFeetInches, formatInches, formatLength } from '../core/units';
+import {
+  formatAreaSqFt,
+  formatBedDims,
+  formatDimensionFeetInches,
+  formatInches,
+  formatLength,
+  formatTubingLength,
+} from '../core/units';
 import {
   buildFullShareUrl,
   buildToolHref,
@@ -106,7 +113,7 @@ export default function LumberCutWorkbench({
 
   useEffect(() => registerActiveShareUrlProvider(getShareUrl), [getShareUrl]);
 
-  const result = useMemo(() => calculateLumberCut(input), [input]);
+  const result = useMemo(() => calculateLumberCut(input, unit), [input, unit]);
 
   const handleCopy = async () => {
     try {
@@ -135,7 +142,7 @@ export default function LumberCutWorkbench({
           </div>
           <div className="text-right font-mono-num text-[12px]">
             <div className="font-semibold text-[#1C2520]">
-              {result.stockBoards.length} Boards @ {input.stockLengthFt}&apos; &bull;{' '}
+              {result.stockBoards.length} Boards @ {formatTubingLength(input.stockLengthFt, unit)} &bull;{' '}
               {result.materialEfficiencyPct}% Yield
             </div>
             <div className="text-[#5A645E]">Est. Total: ${result.estimatedCostUsd.toFixed(2)}</div>
@@ -148,10 +155,12 @@ export default function LumberCutWorkbench({
           <span>
             Area-matched from{' '}
             <strong>{convertedFrom.shape === 'l-shape' ? 'L-Shape' : 'U-Shape'}</strong> bed
-            {convertedFrom.origAreaSqFt ? ` (${convertedFrom.origAreaSqFt} sq ft net soil cavity)` : ''}{' '}
+            {convertedFrom.origAreaSqFt
+              ? ` (${formatAreaSqFt(convertedFrom.origAreaSqFt, unit)} net soil cavity)`
+              : ''}{' '}
             &rarr;{' '}
             <strong className="font-mono-num">
-              {input.widthFt}&apos; &times; {input.lengthFt}&apos;
+              {formatBedDims(input.widthFt, input.lengthFt, unit)}
             </strong>{' '}
             rectangular lumber cut list.
           </span>
@@ -287,7 +296,7 @@ export default function LumberCutWorkbench({
                           : 'text-[#5A645E] hover:text-[#1C2520]'
                       }`}
                     >
-                      {st}&apos;
+                      {formatTubingLength(st, unit)}
                     </button>
                   ))}
                 </div>
@@ -353,7 +362,9 @@ export default function LumberCutWorkbench({
                 </dd>
               </div>
               <div className="flex items-baseline justify-between">
-                <dt className="text-[#46504A]">• Stock Boards ({input.stockLengthFt}&apos;):</dt>
+                <dt className="text-[#46504A]">
+                  • Stock Boards ({formatTubingLength(input.stockLengthFt, unit)}):
+                </dt>
                 <dd data-testid="lc-board-count" className="font-mono-num font-semibold text-[#1E3A2F]">
                   {result.stockBoards.length} boards
                 </dd>
@@ -361,11 +372,13 @@ export default function LumberCutWorkbench({
               <div className="flex items-baseline justify-between">
                 <dt className="text-[#46504A]">• 4&times;4 Posts:</dt>
                 <dd className="font-mono-num font-medium text-[#1C2520]">
-                  {result.cornerPostsCount} pcs
+                  {result.cornerPostsCount} cuts ({result.hardware[1]?.quantity ?? 1} stock)
                 </dd>
               </div>
               <div className="flex items-baseline justify-between">
-                <dt className="text-[#46504A]">• 3&quot; Deck Screws:</dt>
+                <dt className="text-[#46504A]">
+                  • {unit === 'metric' ? '76 mm' : '3"'} Deck Screws:
+                </dt>
                 <dd className="font-mono-num font-medium text-[#1C2520]">
                   {result.deckScrewsCount} pcs
                 </dd>
@@ -391,13 +404,15 @@ export default function LumberCutWorkbench({
           <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD7CC] bg-[#FAF9F5] px-5 py-3.5">
             <div>
               <HeadingTag className="font-[family-name:var(--font-display)] text-[19px] sm:text-[21px] font-semibold leading-tight tracking-[-0.015em] text-[#1E3A2F]">
-                Raised Bed Lumber Cut List &amp; Nesting ({input.widthFt}&apos; &times;{' '}
-                {input.lengthFt}&apos;)
+                Raised Bed Lumber Cut List &amp; Nesting (
+                {formatDimensionFeetInches(input.widthFt, unit)} &times;{' '}
+                {formatDimensionFeetInches(input.lengthFt, unit)})
               </HeadingTag>
               <p className="mt-0.5 text-[12.5px] text-[#5A645E] font-mono-num">
                 {input.tiers}&times; {input.boardProfile.toUpperCase()} &mdash;{' '}
-                {result.stockBoards.length} Stock Boards @ {input.stockLengthFt}&apos; &bull;{' '}
-                {result.materialEfficiencyPct}% Yield
+                {result.stockBoards.length} Stock Boards @{' '}
+                {formatTubingLength(input.stockLengthFt, unit)} &bull; {result.materialEfficiencyPct}%
+                Yield
               </p>
             </div>
 
@@ -414,10 +429,10 @@ export default function LumberCutWorkbench({
               </button>
               <DownloadPngButton
                 containerRef={svgStageRef}
-                title={`Raised Bed Lumber Cut List (${input.widthFt}' × ${input.lengthFt}')`}
+                title={`Raised Bed Lumber Cut List (${formatBedDims(input.widthFt, input.lengthFt, unit)})`}
                 subtitle={`${input.tiers}× ${input.boardProfile.toUpperCase()} • ${
                   result.stockBoards.length
-                } Boards @ ${input.stockLengthFt}' • ${result.materialEfficiencyPct}% Yield`}
+                } Boards @ ${formatTubingLength(input.stockLengthFt, unit)} • ${result.materialEfficiencyPct}% Yield`}
                 filename={buildBlueprintFilename(
                   'lumber-cut',
                   `${input.widthFt}x${input.lengthFt}-${input.boardProfile}`
@@ -468,8 +483,8 @@ export default function LumberCutWorkbench({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#DDD7CC]/70">
-              {result.hardware.map((item) => (
-                <tr key={item.name}>
+              {result.hardware.map((item, idx) => (
+                <tr key={idx}>
                   <td className="py-2.5 pl-5 pr-3 font-medium text-[#1C2520]">{item.name}</td>
                   <td className="py-2.5 px-3 font-mono-num text-[#46504A]">{item.spec}</td>
                   <td className="py-2.5 px-3 text-right font-mono-num font-semibold text-[#1E3A2F]">
@@ -494,7 +509,7 @@ export default function LumberCutWorkbench({
           heightIn: Math.round(result.finishedHeightIn),
           lateralRunLengthFt: input.lengthFt,
         }}
-        headingLabel={`${input.widthFt}' × ${input.lengthFt}' Bed`}
+        headingLabel={`${formatBedDims(input.widthFt, input.lengthFt, unit)} Bed`}
       />
     </div>
   );

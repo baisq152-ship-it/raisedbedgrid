@@ -316,8 +316,19 @@ describe('calculateDripGrid', () => {
       emitterFlowGph: 0.5,
     });
     expect(huge.input.lengthFt).toBe(32);
-    expect(huge.input.widthFt).toBe(10);
+    expect(huge.input.widthFt).toBe(8);
     expect(Number.isFinite(huge.estimatedCostUsd)).toBe(true);
+
+    const hugeLShape = calculateDripGrid({
+      bedShape: 'l-shape',
+      lengthFt: 999,
+      widthFt: 999,
+      heightIn: 12,
+      soilType: 'loam',
+      emitterSpacingIn: 12,
+      emitterFlowGph: 0.5,
+    });
+    expect(hugeLShape.input.widthFt).toBe(16);
   });
 });
 

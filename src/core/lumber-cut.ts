@@ -1,7 +1,7 @@
 import { SITE_URL } from '../data/site';
 import type { UnitSystem } from '../lib/unit-store';
 import { NOMINAL_LUMBER_ACTUAL_IN } from './standards';
-import { formatDimensionFeetInches, formatInches } from './units';
+import { formatDimensionFeetInches, formatInches, formatTubingLength } from './units';
 
 export type BoardProfile = '2x6' | '2x8' | '2x10' | '2x12';
 export type JoineryType = 'butt-joint' | 'corner-post';
@@ -89,7 +89,10 @@ function splitForStock(totalLenIn: number, stockIn: number): number[] {
   return Array.from({ length: parts }, () => each);
 }
 
-export function calculateLumberCut(rawInput: LumberCutInput): LumberCutResult {
+export function calculateLumberCut(
+  rawInput: LumberCutInput,
+  unit: UnitSystem = 'us'
+): LumberCutResult {
   const boardProfile: BoardProfile = (['2x6', '2x8', '2x10', '2x12'] as const).includes(
     rawInput.boardProfile
   )
@@ -210,26 +213,47 @@ export function calculateLumberCut(rawInput: LumberCutInput): LumberCutResult {
   const postUnitPrice = Number((14.0 * SPECIES_MULTIPLIER[input.woodSpecies]).toFixed(2));
   const postLengthsNeeded = Math.max(1, Math.ceil((cornerPostsCount * finishedHeightIn) / 96));
 
+  const fmtCut = (inches: number) =>
+    unit === 'metric' ? `${Math.round(inches * 25.4)} mm` : `${inches.toFixed(1)}"`;
+  const stockLenLabel =
+    unit === 'metric'
+      ? formatTubingLength(input.stockLengthFt, 'metric')
+      : `${input.stockLengthFt}'`;
+  const postStockLenLabel = unit === 'metric' ? formatTubingLength(8, 'metric') : '8 ft';
+  const speciesLabel =
+    input.woodSpecies === 'douglas-fir'
+      ? 'Douglas Fir'
+      : input.woodSpecies === 'redwood'
+        ? 'Redwood'
+        : 'Western Red Cedar';
+  const actualDimsLabel =
+    unit === 'metric'
+      ? `${Math.round(actualBoardThicknessIn * 25.4)} × ${Math.round(actualBoardWidthIn * 25.4)} mm`
+      : `${actualBoardThicknessIn}" × ${actualBoardWidthIn}"`;
+  const joineryCutRole =
+    input.joinery === 'corner-post' ? 'flush corner/brace cuts' : 'interior corner/brace cuts';
+  const screwTierLabel = input.tiers === 1 ? 'tier' : 'tiers';
+
   const hardware: LumberHardwareItem[] = [
     {
-      name: `${input.boardProfile} × ${input.stockLengthFt}' ${input.woodSpecies === 'douglas-fir' ? 'Douglas Fir' : input.woodSpecies === 'redwood' ? 'Redwood' : 'Western Red Cedar'}`,
-      spec: `Actual ${actualBoardThicknessIn}" × ${actualBoardWidthIn}"`,
+      name: `${input.boardProfile} × ${stockLenLabel} ${speciesLabel}`,
+      spec: `Actual ${actualDimsLabel} • Cuts: ${fmtCut(longCutIn)} & ${fmtCut(shortCutIn)}`,
       quantity: stockBoards.length,
-      unit: 'boards',
+      unit: stockBoards.length === 1 ? 'board' : 'boards',
       unitPriceUsd: boardUnitPrice,
       lineTotalUsd: Number((stockBoards.length * boardUnitPrice).toFixed(2)),
     },
     {
-      name: '4×4 × 8 ft Structural Corner & Brace Posts',
-      spec: `${cornerPostsCount} posts cut to ${finishedHeightIn}"`,
+      name: `4×4 × ${postStockLenLabel} Structural Posts`,
+      spec: `${cornerPostsCount} ${joineryCutRole} @ ${fmtCut(finishedHeightIn)}`,
       quantity: postLengthsNeeded,
-      unit: 'posts',
+      unit: postLengthsNeeded === 1 ? 'stock post' : 'stock posts',
       unitPriceUsd: postUnitPrice,
       lineTotalUsd: Number((postLengthsNeeded * postUnitPrice).toFixed(2)),
     },
     {
-      name: '3" Exterior Structural Deck Screws',
-      spec: 'Coated Torx T-25',
+      name: `${unit === 'metric' ? '76 mm' : '3"'} Exterior Structural Deck Screws`,
+      spec: `Coated Torx T-25 (${input.tiers} ${screwTierLabel}${requiresSplice ? ', incl. splices' : ''})`,
       quantity: deckScrewsCount,
       unit: 'pcs',
       unitPriceUsd: 0.14,

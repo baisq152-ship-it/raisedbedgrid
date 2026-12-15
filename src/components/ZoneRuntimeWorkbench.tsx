@@ -16,6 +16,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   X,
+  RotateCcw,
 } from 'lucide-react';
 import {
   calculateZoneRuntime,
@@ -27,10 +28,14 @@ import {
 import type { EmitterFlowGph, EmitterSpacingIn } from '../core/drip-grid';
 import { SOIL_SPECS, type SoilType } from '../core/standards';
 import {
+  formatAreaSqFt,
+  formatBedDims,
   formatDepthInches,
   formatDimensionFeetInches,
   formatFlow,
+  formatInches,
   formatPrecipRate,
+  formatTubingLength,
   formatVolumeGallons,
 } from '../core/units';
 import {
@@ -41,7 +46,14 @@ import {
   serializeZoneRuntimeParams,
 } from '../lib/tool-params';
 import { useUnitSystem } from '../lib/unit-store';
-import { useCustomPartPrices } from '../lib/price-store';
+import {
+  fromDisplayUnitPrice,
+  getUnitPriceSuffix,
+  sanitizeUnitPrice,
+  toDisplayUnitPrice,
+  useCustomPartPrices,
+} from '../lib/price-store';
+import type { PartCatalogItem, PartId } from '../data/parts-catalog';
 import ZoneRuntimeSvg from './ZoneRuntimeSvg';
 import DownloadPngButton from './DownloadPngButton';
 import RelatedToolsBar from './RelatedToolsBar';
@@ -75,6 +87,25 @@ const INITIAL_INPUT: ZoneRuntimeInput = {
   ],
 };
 
+const BED_SIZE_PRESETS: readonly { widthFt: number; lengthFt: number }[] = [
+  { widthFt: 4, lengthFt: 4 },
+  { widthFt: 4, lengthFt: 8 },
+  { widthFt: 4, lengthFt: 12 },
+  { widthFt: 2, lengthFt: 8 },
+  { widthFt: 3, lengthFt: 6 },
+];
+
+const EMITTER_GRID_OPTIONS: readonly { spacingIn: EmitterSpacingIn; flowGph: EmitterFlowGph }[] = [
+  { spacingIn: 12, flowGph: 0.5 },
+  { spacingIn: 12, flowGph: 1.0 },
+  { spacingIn: 6, flowGph: 0.5 },
+  { spacingIn: 6, flowGph: 1.0 },
+  { spacingIn: 9, flowGph: 0.5 },
+  { spacingIn: 9, flowGph: 1.0 },
+  { spacingIn: 18, flowGph: 0.5 },
+  { spacingIn: 18, flowGph: 1.0 },
+];
+
 function sliderStyle(value: number, min: number, max: number): CSSProperties {
   const pct = ((value - min) / (max - min)) * 100;
   return { '--slider-pct': `${Math.max(0, Math.min(100, pct))}%` } as CSSProperties;
@@ -82,10 +113,11 @@ function sliderStyle(value: number, min: number, max: number): CSSProperties {
 
 export default function ZoneRuntimeWorkbench() {
   const [unit] = useUnitSystem();
-  const { customPrices } = useCustomPartPrices();
+  const { customPrices, setPartPrice, resetPartPrice, resetAllPrices } = useCustomPartPrices();
   const svgStageRef = useRef<HTMLDivElement>(null);
   const [input, setInputRaw] = useState<ZoneRuntimeInput>(INITIAL_INPUT);
   const [copied, setCopied] = useState(false);
+  const [draftPrices, setDraftPrices] = useState<Partial<Record<PartId, string>>>({});
   const [convertedFrom, setConvertedFrom] = useState<{
     shape: 'l-shape' | 'u-shape';
     origAreaSqFt?: number;
@@ -129,6 +161,36 @@ export default function ZoneRuntimeWorkbench() {
   useEffect(() => registerActiveShareUrlProvider(getShareUrl), [getShareUrl]);
 
   const result = useMemo(() => calculateZoneRuntime(input, customPrices), [input, customPrices]);
+
+  useEffect(() => {
+    setDraftPrices({});
+  }, [unit]);
+
+  const customizedBomCount = useMemo(
+    () => result.bom.filter((item) => customPrices[item.partId] !== undefined).length,
+    [result.bom, customPrices]
+  );
+
+  const handlePriceChange = (partId: PartId, partUnit: PartCatalogItem['unit'], raw: string) => {
+    setDraftPrices((prev) => ({ ...prev, [partId]: raw }));
+    const parsed = sanitizeUnitPrice(raw);
+    if (parsed !== null) {
+      setPartPrice(partId, fromDisplayUnitPrice(parsed, partUnit, unit));
+    }
+  };
+
+  const handlePriceBlur = (partId: PartId) => {
+    setDraftPrices((prev) => {
+      const next = { ...prev };
+      delete next[partId];
+      return next;
+    });
+  };
+
+  const handleResetAllPrices = () => {
+    setDraftPrices({});
+    resetAllPrices();
+  };
 
   const handleAddBed = () => {
     if (input.beds.length >= 8) return;
@@ -191,7 +253,10 @@ export default function ZoneRuntimeWorkbench() {
             </div>
             <p className="text-[12px] font-mono-num text-[#5A645E]">
               {result.beds.length} Beds • Total Flow: {formatFlow(result.totalZoneFlowGph, unit)} (
-              {result.totalZoneFlowGpm} GPM) • Mainline: {input.mainlineSizeIn}&quot; Poly
+              {unit === 'metric'
+                ? `${(result.totalZoneFlowGpm * 3.785411784).toFixed(1)} L/min`
+                : `${result.totalZoneFlowGpm} GPM`}
+              ) • Mainline: {input.mainlineSizeIn}&quot; Poly
             </p>
           </div>
           <div className="text-right font-mono-num text-[12px]">
@@ -210,10 +275,12 @@ export default function ZoneRuntimeWorkbench() {
           <span>
             Area-matched from{' '}
             <strong>{convertedFrom.shape === 'l-shape' ? 'L-Shape' : 'U-Shape'}</strong> bed
-            {convertedFrom.origAreaSqFt ? ` (${convertedFrom.origAreaSqFt} sq ft net soil cavity)` : ''}{' '}
+            {convertedFrom.origAreaSqFt
+              ? ` (${formatAreaSqFt(convertedFrom.origAreaSqFt, unit)} net soil cavity)`
+              : ''}{' '}
             &rarr;{' '}
             <strong className="font-mono-num">
-              {input.beds[0]?.widthFt}&apos; &times; {input.beds[0]?.lengthFt}&apos;
+              {formatBedDims(input.beds[0]?.widthFt ?? 4, input.beds[0]?.lengthFt ?? 8, unit)}
             </strong>{' '}
             equivalent bed.
           </span>
@@ -283,7 +350,9 @@ export default function ZoneRuntimeWorkbench() {
                         : 'text-[#5A645E] hover:text-[#1C2520]'
                     }`}
                   >
-                    {size === 0.5 ? '1/2" (200 GPH)' : '3/4" (480 GPH)'}
+                    {size === 0.5
+                      ? `1/2" (${formatFlow(200, unit)})`
+                      : `3/4" (${formatFlow(480, unit)})`}
                   </button>
                 ))}
               </div>
@@ -393,11 +462,18 @@ export default function ZoneRuntimeWorkbench() {
                       }}
                       className="bp-select rounded-[6px] border border-[#DDD7CC] px-2 py-1 font-mono-num text-[12px]"
                     >
-                      <option value="4x4">4&apos; &times; 4&apos;</option>
-                      <option value="4x8">4&apos; &times; 8&apos;</option>
-                      <option value="4x12">4&apos; &times; 12&apos;</option>
-                      <option value="2x8">2&apos; &times; 8&apos;</option>
-                      <option value="3x6">3&apos; &times; 6&apos;</option>
+                      {!BED_SIZE_PRESETS.some(
+                        (p) => p.widthFt === bed.widthFt && p.lengthFt === bed.lengthFt
+                      ) && (
+                        <option value={`${bed.widthFt}x${bed.lengthFt}`}>
+                          {formatBedDims(bed.widthFt, bed.lengthFt, unit)} (Custom)
+                        </option>
+                      )}
+                      {BED_SIZE_PRESETS.map((p) => (
+                        <option key={`${p.widthFt}x${p.lengthFt}`} value={`${p.widthFt}x${p.lengthFt}`}>
+                          {formatBedDims(p.widthFt, p.lengthFt, unit)}
+                        </option>
+                      ))}
                     </select>
 
                     <select
@@ -412,11 +488,14 @@ export default function ZoneRuntimeWorkbench() {
                       }}
                       className="bp-select rounded-[6px] border border-[#DDD7CC] px-2 py-1 font-mono-num text-[12px]"
                     >
-                      <option value="12-0.5">12&quot; @ 0.5</option>
-                      <option value="12-1">12&quot; @ 1.0</option>
-                      <option value="6-0.5">6&quot; @ 0.5</option>
-                      <option value="6-1">6&quot; @ 1.0</option>
-                      <option value="9-0.5">9&quot; @ 0.5</option>
+                      {EMITTER_GRID_OPTIONS.map((opt) => (
+                        <option
+                          key={`${opt.spacingIn}-${opt.flowGph}`}
+                          value={`${opt.spacingIn}-${opt.flowGph}`}
+                        >
+                          {formatInches(opt.spacingIn, unit)} @ {formatFlow(opt.flowGph, unit)}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -483,6 +562,12 @@ export default function ZoneRuntimeWorkbench() {
                 <dt className="text-[#46504A]">• Weekly Water:</dt>
                 <dd className="font-mono-num font-medium text-[#1C2520]">
                   {formatVolumeGallons(result.weeklyTotalGallons, unit)}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-2 pt-1.5 border-t border-[#DDD7CC]/80">
+                <dt className="font-medium text-[#1C2520]">• Est. Headworks:</dt>
+                <dd className="font-mono-num font-semibold text-[#1E3A2F]">
+                  ${result.estimatedCostUsd.toFixed(2)}
                 </dd>
               </div>
             </dl>
@@ -607,7 +692,7 @@ export default function ZoneRuntimeWorkbench() {
             {result.zoneCycleSoak.mitigation === 'cycle-soak'
               ? `Total ${result.zoneMinutesPerSession} min • ${result.zoneCycleSoak.soakMinutesBetweenCycles} min soak between cycles`
               : result.zoneCycleSoak.mitigation === 'reduce-rate'
-                ? 'Ponds too fast for ≥3 min cycles; use 0.5 GPH or wider spacing'
+                ? `Ponds too fast for ≥3 min cycles; use ${formatFlow(0.5, unit)} or wider spacing`
                 : `Run ${input.wateringDaysPerWeek} days/wk to deliver ${formatDepthInches(input.weeklyTargetInches, unit)}`}
           </p>
         </div>
@@ -636,7 +721,7 @@ export default function ZoneRuntimeWorkbench() {
             {formatVolumeGallons(result.weeklyTotalGallons, unit)}
           </div>
           <p className="mt-1 text-[12.5px] text-[#5A645E] font-mono-num">
-            Across {result.totalEmitters} emitters ({result.totalAreaSqFt} sq ft)
+            Across {result.totalEmitters} emitters ({formatAreaSqFt(result.totalAreaSqFt, unit)})
           </p>
         </div>
       </section>
@@ -752,6 +837,158 @@ export default function ZoneRuntimeWorkbench() {
         </div>
       </section>
 
+      {/* Zone Headworks & Trunk Hardware BOM */}
+      <section
+        aria-label="Zone Headworks and Trunk Hardware"
+        className="no-print rounded-[10px] border border-[#DDD7CC] bg-white overflow-hidden"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD7CC] bg-[#FAF9F5] px-5 py-4">
+          <div>
+            <h2 className="font-[family-name:var(--font-display)] text-[18px] font-medium text-[#1C2520]">
+              Zone Headworks &amp; Trunk Hardware (BOM)
+            </h2>
+            <p className="text-[13px] text-[#5A645E]">
+              Timer, filtration, 25 PSI regulator, mainline trunk, and per-bed shutoffs. Edit unit
+              prices to match your local store.
+            </p>
+          </div>
+          <div className="flex items-center gap-4">
+            {customizedBomCount > 0 && (
+              <button
+                type="button"
+                onClick={handleResetAllPrices}
+                className="inline-flex items-center gap-1.5 rounded-[7px] border border-[#DDD7CC] bg-white px-2.5 py-1.5 text-[12px] font-medium text-[#46504A] hover:border-[#1E3A2F] hover:text-[#1E3A2F] transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Prices ({customizedBomCount})</span>
+              </button>
+            )}
+            <div className="text-right font-mono-num">
+              <div className="text-[12px] text-[#5A645E]">Est. Hardware</div>
+              <div className="text-[18px] font-semibold text-[#1E3A2F]">
+                ${result.estimatedCostUsd.toFixed(2)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-[13.5px]">
+            <thead>
+              <tr className="border-b border-[#DDD7CC] bg-[#FAF9F5]/60 text-[12px] font-semibold text-[#5A645E]">
+                <th className="py-2.5 pl-5 pr-3">Component</th>
+                <th className="py-2.5 px-3 text-right">Qty</th>
+                <th className="py-2.5 px-3 text-right hidden sm:table-cell">Unit Est.</th>
+                <th className="py-2.5 pl-3 pr-5 text-right">Line Total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#DDD7CC]/70">
+              {result.bom.map((item) => {
+                const isCustomPrice = customPrices[item.partId] !== undefined;
+                const displayUnitPrice = toDisplayUnitPrice(item.unitPriceUsd, item.unit, unit);
+                const priceInputValue = draftPrices[item.partId] ?? displayUnitPrice.toFixed(2);
+                const priceSuffix = getUnitPriceSuffix(item.unit, unit);
+                return (
+                  <tr key={item.partId} className="hover:bg-[#FAF9F5]/50">
+                    <td className="py-3 pl-5 pr-3">
+                      <div className="font-medium text-[#1C2520]">{item.name}</div>
+                      {/* Mobile Inline Unit Price Editor */}
+                      <div className="mt-2 flex items-center gap-1.5 sm:hidden font-mono-num text-[12px] text-[#5A645E]">
+                        <span>Unit:</span>
+                        <label className="inline-flex items-center gap-1 rounded-[6px] border border-[#DDD7CC] bg-white px-2 py-0.5 focus-within:border-[#1E3A2F]">
+                          <span className="text-[#5A645E]">$</span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={priceInputValue}
+                            onChange={(e) =>
+                              handlePriceChange(item.partId, item.unit, e.target.value)
+                            }
+                            onBlur={() => handlePriceBlur(item.partId)}
+                            aria-label={`Unit price for ${item.shortName}`}
+                            className="w-16 bg-transparent text-right text-[#1C2520] focus:outline-none"
+                          />
+                          <span className="text-[11px] text-[#5A645E]">{priceSuffix}</span>
+                        </label>
+                        {isCustomPrice && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDraftPrices((prev) => {
+                                const next = { ...prev };
+                                delete next[item.partId];
+                                return next;
+                              });
+                              resetPartPrice(item.partId);
+                            }}
+                            title="Reset to default price"
+                            aria-label={`Reset price for ${item.shortName}`}
+                            className="p-1 text-[#5A645E] hover:text-[#1E3A2F] cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-3 px-3 text-right font-mono-num font-semibold text-[#1C2520] whitespace-nowrap">
+                      {item.unit === 'ft'
+                        ? formatTubingLength(item.quantity, unit)
+                        : `${item.quantity} ${item.unit}`}
+                    </td>
+                    <td className="py-3 px-3 text-right font-mono-num text-[#5A645E] hidden sm:table-cell whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <label
+                          className={`inline-flex items-center gap-1 rounded-[6px] border px-2 py-1 focus-within:border-[#1E3A2F] ${
+                            isCustomPrice
+                              ? 'border-[#1E3A2F]/60 bg-[#FAF9F5]'
+                              : 'border-[#DDD7CC] bg-white'
+                          }`}
+                        >
+                          <span className="text-[12px] text-[#5A645E]">$</span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={priceInputValue}
+                            onChange={(e) =>
+                              handlePriceChange(item.partId, item.unit, e.target.value)
+                            }
+                            onBlur={() => handlePriceBlur(item.partId)}
+                            aria-label={`Unit price for ${item.shortName}`}
+                            className="w-16 bg-transparent text-right text-[12.5px] font-medium text-[#1C2520] focus:outline-none"
+                          />
+                          <span className="text-[11px] text-[#5A645E]">{priceSuffix}</span>
+                        </label>
+                        {isCustomPrice && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDraftPrices((prev) => {
+                                const next = { ...prev };
+                                delete next[item.partId];
+                                return next;
+                              });
+                              resetPartPrice(item.partId);
+                            }}
+                            title="Reset to default price"
+                            aria-label={`Reset price for ${item.shortName}`}
+                            className="p-1 text-[#5A645E] hover:text-[#1E3A2F] cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-3 pl-3 pr-5 text-right font-mono-num font-medium text-[#1C2520] whitespace-nowrap">
+                      ${item.lineTotalUsd.toFixed(2)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <RelatedToolsBar
         context={{
           currentTool: 'zone-gph',
@@ -763,9 +1000,11 @@ export default function ZoneRuntimeWorkbench() {
           emitterFlowGph: input.beds[0]?.emitterFlowGph ?? 0.5,
           lateralRunLengthFt: input.beds[0]?.lengthFt ?? 8,
         }}
-        headingLabel={`${input.beds[0]?.name ?? 'Primary Bed'} (${input.beds[0]?.widthFt ?? 4}' × ${
-          input.beds[0]?.lengthFt ?? 8
-        }')`}
+        headingLabel={`${input.beds[0]?.name ?? 'Primary Bed'} (${formatBedDims(
+          input.beds[0]?.widthFt ?? 4,
+          input.beds[0]?.lengthFt ?? 8,
+          unit
+        )})`}
       />
     </div>
   );

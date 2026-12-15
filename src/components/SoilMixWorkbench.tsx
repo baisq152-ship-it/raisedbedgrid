@@ -15,6 +15,10 @@ import {
   type SoilRecipeId,
 } from '../core/soil-mix';
 import {
+  formatAreaSqFt,
+  formatBagSize,
+  formatBedDims,
+  formatBulkSoilVolume,
   formatDimensionFeetInches,
   formatInches,
   formatLength,
@@ -50,6 +54,7 @@ const DEFAULT_INPUT: SoilMixInput = {
 };
 
 function sliderStyle(value: number, min: number, max: number): CSSProperties {
+  if (max <= min) return { '--slider-pct': '0%' } as CSSProperties;
   const pct = ((value - min) / (max - min)) * 100;
   return { '--slider-pct': `${Math.max(0, Math.min(100, pct))}%` } as CSSProperties;
 }
@@ -114,6 +119,10 @@ export default function SoilMixWorkbench({
   useEffect(() => registerActiveShareUrlProvider(getShareUrl), [getShareUrl]);
 
   const result = useMemo(() => calculateSoilMix(input), [input]);
+  const maxBottomFiller = Math.max(
+    0,
+    Math.min(16, Math.floor(input.heightIn - input.topHeadspaceIn - 2))
+  );
 
   const handleCopy = async () => {
     try {
@@ -142,10 +151,11 @@ export default function SoilMixWorkbench({
           </div>
           <div className="text-right font-mono-num text-[12px]">
             <div className="font-semibold text-[#1C2520]">
-              {formatVolumeSoil(result.totalWithSettlingCuFt, unit)} ({result.totalCubicYards} cu yd)
+              {formatVolumeSoil(result.totalWithSettlingCuFt, unit)} (
+              {formatBulkSoilVolume(result.totalWithSettlingCuFt, unit)})
             </div>
             <div className="text-[#5A645E]">
-              {result.retailBagCount} Bags @ {input.bagSizeCuFt} cu ft &bull; Est. $
+              {result.retailBagCount} Bags @ {formatBagSize(input.bagSizeCuFt, unit)} &bull; Est. $
               {result.estimatedCostUsd.toFixed(2)}
             </div>
           </div>
@@ -157,11 +167,11 @@ export default function SoilMixWorkbench({
           <span>
             Area-matched from{' '}
             <strong>{convertedFrom.shape === 'l-shape' ? 'L-Shape' : 'U-Shape'}</strong> bed
-            {convertedFrom.origAreaSqFt ? ` (${convertedFrom.origAreaSqFt} sq ft net soil cavity)` : ''}{' '}
+            {convertedFrom.origAreaSqFt
+              ? ` (${formatAreaSqFt(convertedFrom.origAreaSqFt, unit)} net soil cavity)`
+              : ''}{' '}
             &rarr;{' '}
-            <strong className="font-mono-num">
-              {input.widthFt}&apos; &times; {input.lengthFt}&apos;
-            </strong>{' '}
+            <strong className="font-mono-num">{formatBedDims(input.widthFt, input.lengthFt, unit)}</strong>{' '}
             equivalent cavity for accurate soil volume.
           </span>
           <button
@@ -279,7 +289,7 @@ export default function SoilMixWorkbench({
                       : 'text-[#5A645E] hover:text-[#1C2520]'
                   }`}
                 >
-                  Wood 1.5&quot;
+                  {unit === 'metric' ? 'Wood 38 mm' : 'Wood 1.5"'}
                 </button>
                 <button
                   type="button"
@@ -296,7 +306,7 @@ export default function SoilMixWorkbench({
                       : 'text-[#5A645E] hover:text-[#1C2520]'
                   }`}
                 >
-                  Metal 0.1&quot; Oval
+                  {unit === 'metric' ? 'Metal 2.5 mm Oval' : 'Metal 0.1" Oval'}
                 </button>
               </div>
             </div>
@@ -366,9 +376,20 @@ export default function SoilMixWorkbench({
                 step={1}
                 value={input.heightIn}
                 style={sliderStyle(input.heightIn, 6, 36)}
-                onChange={(e) =>
-                  setInput((prev) => ({ ...prev, heightIn: Number(e.target.value) }))
-                }
+                onChange={(e) => {
+                  const nextH = Number(e.target.value);
+                  setInput((prev) => {
+                    const nextMaxFiller = Math.max(
+                      0,
+                      Math.min(16, Math.floor(nextH - prev.topHeadspaceIn - 2))
+                    );
+                    return {
+                      ...prev,
+                      heightIn: nextH,
+                      bottomFillerIn: Math.min(prev.bottomFillerIn, nextMaxFiller),
+                    };
+                  });
+                }}
                 className="bp-slider"
               />
             </div>
@@ -439,7 +460,7 @@ export default function SoilMixWorkbench({
                         : 'text-[#5A645E] hover:text-[#1C2520]'
                     }`}
                   >
-                    {sz} cu ft
+                    {formatBagSize(sz, unit)}
                   </button>
                 ))}
               </div>
@@ -451,21 +472,26 @@ export default function SoilMixWorkbench({
                   Bottom Logs / Filler:
                 </label>
                 <span className="font-mono-num font-semibold text-[#1C2520]">
-                  {formatInches(input.bottomFillerIn, unit)}
+                  {formatInches(result.input.bottomFillerIn, unit)}
                 </span>
               </div>
               <input
                 id="sm-filler"
                 type="range"
                 min={0}
-                max={16}
-                step={2}
-                value={input.bottomFillerIn}
-                style={sliderStyle(input.bottomFillerIn, 0, 16)}
+                max={maxBottomFiller}
+                step={1}
+                disabled={maxBottomFiller === 0}
+                value={Math.min(input.bottomFillerIn, maxBottomFiller)}
+                style={sliderStyle(
+                  Math.min(input.bottomFillerIn, maxBottomFiller),
+                  0,
+                  maxBottomFiller
+                )}
                 onChange={(e) =>
                   setInput((prev) => ({ ...prev, bottomFillerIn: Number(e.target.value) }))
                 }
-                className="bp-slider"
+                className="bp-slider disabled:opacity-45"
               />
             </div>
 
@@ -502,9 +528,11 @@ export default function SoilMixWorkbench({
                 </dd>
               </div>
               <div className="flex items-baseline justify-between">
-                <dt className="text-[#46504A]">• Cubic Yards:</dt>
+                <dt className="text-[#46504A]">
+                  {unit === 'metric' ? '• Cubic Meters:' : '• Cubic Yards:'}
+                </dt>
                 <dd className="font-mono-num font-medium text-[#1C2520]">
-                  {result.totalCubicYards} cu yd
+                  {formatBulkSoilVolume(result.totalWithSettlingCuFt, unit)}
                 </dd>
               </div>
               <div className="flex items-baseline justify-between">
@@ -535,11 +563,12 @@ export default function SoilMixWorkbench({
             <div>
               <HeadingTag className="font-[family-name:var(--font-display)] text-[19px] sm:text-[21px] font-semibold leading-tight tracking-[-0.015em] text-[#1E3A2F]">
                 Raised Bed Soil Volume &amp; Mel&apos;s Mix ({input.bedCount}&times;{' '}
-                {input.widthFt}&apos; &times; {input.lengthFt}&apos;)
+                {formatBedDims(input.widthFt, input.lengthFt, unit)})
               </HeadingTag>
               <p className="mt-0.5 text-[12.5px] text-[#5A645E] font-mono-num">
-                {formatVolumeSoil(result.totalWithSettlingCuFt, unit)} ({result.totalCubicYards}{' '}
-                yd&sup3;) &mdash; {result.retailBagCount} Bags @ {input.bagSizeCuFt} cu ft
+                {formatVolumeSoil(result.totalWithSettlingCuFt, unit)} (
+                {formatBulkSoilVolume(result.totalWithSettlingCuFt, unit)}) &mdash;{' '}
+                {result.retailBagCount} Bags @ {formatBagSize(input.bagSizeCuFt, unit)}
               </p>
             </div>
 
@@ -556,10 +585,11 @@ export default function SoilMixWorkbench({
               </button>
               <DownloadPngButton
                 containerRef={svgStageRef}
-                title={`Raised Bed Soil Volume & Mix (${input.bedCount}× ${input.widthFt}' × ${input.lengthFt}')`}
-                subtitle={`${formatVolumeSoil(result.totalWithSettlingCuFt, unit)} (${
-                  result.totalCubicYards
-                } cu yd) • ${result.retailBagCount} Bags`}
+                title={`Raised Bed Soil Volume & Mix (${input.bedCount}× ${formatBedDims(input.widthFt, input.lengthFt, unit)})`}
+                subtitle={`${formatVolumeSoil(result.totalWithSettlingCuFt, unit)} (${formatBulkSoilVolume(
+                  result.totalWithSettlingCuFt,
+                  unit
+                )}) • ${result.retailBagCount} Bags`}
                 filename={buildBlueprintFilename(
                   'soil-mix',
                   `${input.widthFt}x${input.lengthFt}x${input.heightIn}in`
@@ -606,7 +636,9 @@ export default function SoilMixWorkbench({
                 <th className="py-2.5 pl-5 pr-3">Ingredient</th>
                 <th className="py-2.5 px-3 text-right">Share</th>
                 <th className="py-2.5 px-3 text-right">Volume</th>
-                <th className="py-2.5 px-3 text-right">Bags ({input.bagSizeCuFt} cu ft)</th>
+                <th className="py-2.5 px-3 text-right">
+                  Bags ({formatBagSize(input.bagSizeCuFt, unit)})
+                </th>
                 <th className="py-2.5 pl-3 pr-5 text-right">Est. Cost</th>
               </tr>
             </thead>
@@ -650,7 +682,7 @@ export default function SoilMixWorkbench({
           cornerStyle: input.cornerStyle,
           lateralRunLengthFt: input.lengthFt,
         }}
-        headingLabel={`${input.widthFt}' × ${input.lengthFt}' Bed`}
+        headingLabel={`${formatBedDims(input.widthFt, input.lengthFt, unit)} Bed`}
       />
     </div>
   );

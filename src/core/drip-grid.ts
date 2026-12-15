@@ -196,7 +196,7 @@ export function calculateDripGrid(
 
   const widthFt =
     bedShape === 'rectangle'
-      ? clamp(rawInput.widthFt, 1.5, 10)
+      ? clamp(rawInput.widthFt, 1.5, 8)
       : clamp(rawInput.widthFt, 4, 16);
 
   const armWidthFt =

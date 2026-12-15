@@ -1,6 +1,13 @@
 import { SOIL_RECIPES, type SoilMixResult } from '../core/soil-mix';
 import type { UnitSystem } from '../lib/unit-store';
-import { formatDimensionFeetInches, formatInches, formatVolumeSoil, formatWeightLbs } from '../core/units';
+import {
+  formatBagSize,
+  formatBulkSoilVolume,
+  formatDimensionFeetInches,
+  formatInches,
+  formatVolumeSoil,
+  formatWeightLbs,
+} from '../core/units';
 
 interface SoilMixSvgProps {
   result: SoilMixResult;
@@ -17,7 +24,6 @@ export default function SoilMixSvg({ result, unit }: SoilMixSvgProps) {
     usableSoilDepthIn,
     fillerVolumeCuFt,
     totalWithSettlingCuFt,
-    totalCubicYards,
     retailBagCount,
     bulkDeliveryRecommended,
     estimatedWetWeightLbs,
@@ -254,7 +260,8 @@ export default function SoilMixSvg({ result, unit }: SoilMixSvgProps) {
           {formatVolumeSoil(totalWithSettlingCuFt, unit)}
         </text>
         <text x="16" y="90" fontSize="12" fill="#46504A" className="font-mono-num">
-          {totalCubicYards} cu yd &bull; Active Depth: {formatInches(usableSoilDepthIn, unit)}
+          {formatBulkSoilVolume(totalWithSettlingCuFt, unit)} &bull; Active Depth:{' '}
+          {formatInches(usableSoilDepthIn, unit)}
         </text>
 
         {/* Card 2: Bagged vs Bulk */}
@@ -272,7 +279,7 @@ export default function SoilMixSvg({ result, unit }: SoilMixSvgProps) {
           Retail Bags vs. Bulk Yard Delivery
         </text>
         <text x="16" y="176" fontSize="22" fontWeight="700" fill="#1C2520" className="font-mono-num">
-          {retailBagCount} Bags ({input.bagSizeCuFt} cu ft)
+          {retailBagCount} Bags ({formatBagSize(input.bagSizeCuFt, unit)})
         </text>
         <text
           x="16"
@@ -282,8 +289,12 @@ export default function SoilMixSvg({ result, unit }: SoilMixSvgProps) {
           fill={bulkDeliveryRecommended ? '#A64B31' : '#1E3A2F'}
         >
           {bulkDeliveryRecommended
-            ? 'Bulk delivery recommended (>= 1.5 cu yd)'
-            : 'Fits easily in bagged retail pickup (< 1.5 cu yd)'}
+            ? unit === 'metric'
+              ? 'Bulk delivery recommended (>= 1.15 m³)'
+              : 'Bulk delivery recommended (>= 1.5 cu yd)'
+            : unit === 'metric'
+              ? 'Fits easily in bagged retail pickup (< 1.15 m³)'
+              : 'Fits easily in bagged retail pickup (< 1.5 cu yd)'}
         </text>
 
         {/* Card 3: Saturated Structural Weight */}
@@ -307,7 +318,8 @@ export default function SoilMixSvg({ result, unit }: SoilMixSvgProps) {
         </text>
         <line x1="254" y1="6" x2="254" y2="22" stroke="#DDD7CC" />
         <text x="268" y="18" fontSize="11" fill="#1C2520" className="font-mono-num">
-          {formatVolumeSoil(totalWithSettlingCuFt, unit)} ({totalCubicYards} yd&sup3;)
+          {formatVolumeSoil(totalWithSettlingCuFt, unit)} (
+          {formatBulkSoilVolume(totalWithSettlingCuFt, unit)})
         </text>
         <line x1="454" y1="6" x2="454" y2="22" stroke="#DDD7CC" />
         <text x="468" y="18" fontSize="11" fill="#1C2520" className="font-mono-num">

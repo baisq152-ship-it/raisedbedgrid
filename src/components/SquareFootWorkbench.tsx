@@ -9,7 +9,14 @@ import {
   type SquareFootPresetId,
 } from '../core/square-foot';
 import { SOIL_SPECS, type SoilType } from '../core/standards';
-import { formatDimensionFeetInches, formatFlow, formatInches } from '../core/units';
+import {
+  formatAreaSqFt,
+  formatBedDims,
+  formatDimensionFeetInches,
+  formatFlow,
+  formatInches,
+  formatLength,
+} from '../core/units';
 import {
   buildFullShareUrl,
   buildToolHref,
@@ -177,10 +184,12 @@ export default function SquareFootWorkbench() {
           <span>
             Area-matched from{' '}
             <strong>{convertedFrom.shape === 'l-shape' ? 'L-Shape' : 'U-Shape'}</strong> bed
-            {convertedFrom.origAreaSqFt ? ` (${convertedFrom.origAreaSqFt} sq ft net soil cavity)` : ''}{' '}
+            {convertedFrom.origAreaSqFt
+              ? ` (${formatAreaSqFt(convertedFrom.origAreaSqFt, unit)} net soil cavity)`
+              : ''}{' '}
             &rarr;{' '}
             <strong className="font-mono-num">
-              {widthFt}&apos; &times; {lengthFt}&apos; ({widthFt * lengthFt} squares)
+              {formatBedDims(widthFt, lengthFt, unit)} ({widthFt * lengthFt} squares)
             </strong>{' '}
             equivalent grid.
           </span>
@@ -211,7 +220,7 @@ export default function SquareFootWorkbench() {
                   Length:
                 </label>
                 <span className="font-mono-num font-semibold text-[#1C2520]">
-                  {lengthFt} ft ({lengthFt} sq)
+                  {formatLength(lengthFt, unit)} ({lengthFt} sq)
                 </span>
               </div>
               <input
@@ -233,7 +242,7 @@ export default function SquareFootWorkbench() {
                   Width:
                 </label>
                 <span className="font-mono-num font-semibold text-[#1C2520]">
-                  {widthFt} ft ({widthFt} sq)
+                  {formatLength(widthFt, unit)} ({widthFt} sq)
                 </span>
               </div>
               <input
@@ -259,9 +268,9 @@ export default function SquareFootWorkbench() {
                 onChange={(e) => setSoilType(e.target.value as SoilType)}
                 className="bp-select w-full rounded-[8px] border border-[#DDD7CC] px-3 py-2 text-[13.5px]"
               >
-                <option value="sand">Sand (12&quot; Spread)</option>
-                <option value="loam">Loam (18&quot; Spread)</option>
-                <option value="clay">Clay (24&quot; Spread)</option>
+                <option value="sand">Sand ({formatInches(12, unit)} Spread)</option>
+                <option value="loam">Loam ({formatInches(18, unit)} Spread)</option>
+                <option value="clay">Clay ({formatInches(24, unit)} Spread)</option>
               </select>
             </div>
 
@@ -281,7 +290,9 @@ export default function SquareFootWorkbench() {
                         : 'text-[#5A645E] hover:text-[#1C2520]'
                     }`}
                   >
-                    {sp === 12 ? '12" (1/sq)' : '6" (2/sq)'}
+                    {sp === 12
+                      ? `${formatInches(12, unit)} (1/sq)`
+                      : `${formatInches(6, unit)} (2/sq)`}
                   </button>
                 ))}
               </div>
@@ -381,7 +392,7 @@ export default function SquareFootWorkbench() {
           <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#DDD7CC] bg-[#FAF9F5] px-5 py-3.5">
             <div>
               <h1 className="font-[family-name:var(--font-display)] text-[19px] sm:text-[21px] font-semibold leading-tight tracking-[-0.015em] text-[#1E3A2F]">
-                Square Foot Gardening &amp; Drip Grid ({widthFt}&apos; &times; {lengthFt}&apos;)
+                Square Foot Gardening &amp; Drip Grid ({formatBedDims(widthFt, lengthFt, unit)})
               </h1>
               <p className="mt-0.5 text-[12.5px] text-[#5A645E] font-mono-num">
                 {result.totalSquares} Planting Squares &mdash; {result.totalPlants} Plants &bull;
@@ -402,7 +413,7 @@ export default function SquareFootWorkbench() {
               </button>
               <DownloadPngButton
                 containerRef={svgStageRef}
-                title={`Square Foot & Drip Grid (${widthFt}' × ${lengthFt}')`}
+                title={`Square Foot & Drip Grid (${formatBedDims(widthFt, lengthFt, unit)})`}
                 subtitle={`${result.totalSquares} Squares • ${result.totalPlants} Plants • ${result.plantWettingPct}% Wetted`}
                 filename={buildBlueprintFilename('square-foot', `${widthFt}x${lengthFt}`)}
               />
@@ -457,7 +468,7 @@ export default function SquareFootWorkbench() {
           </div>
           <p className="mt-1 text-[12.5px] text-[#5A645E]">
             {result.dryRiskPlantsCount > 0
-              ? `${result.dryRiskPlantsCount} plants sit outside wetting zones. Switch to 6" drip spacing.`
+              ? `${result.dryRiskPlantsCount} plants sit outside wetting zones. Switch to ${formatInches(6, unit)} drip spacing.`
               : 'Every planted stem sits inside active capillary wetting coverage.'}
           </p>
         </div>
@@ -503,7 +514,7 @@ export default function SquareFootWorkbench() {
           emitterFlowGph: 0.5,
           lateralRunLengthFt: lengthFt,
         }}
-        headingLabel={`${widthFt}' × ${lengthFt}' Bed`}
+        headingLabel={`${formatBedDims(widthFt, lengthFt, unit)} Bed`}
       />
     </div>
   );
