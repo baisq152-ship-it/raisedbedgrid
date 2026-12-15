@@ -1,6 +1,11 @@
 import type { LumberCutResult, PackedBoard } from '../core/lumber-cut';
 import type { UnitSystem } from '../lib/unit-store';
-import { formatDimensionFeetInches, formatInches, formatTubingLength } from '../core/units';
+import {
+  formatBedDims,
+  formatDimensionFeetInches,
+  formatInches,
+  formatTubingLength,
+} from '../core/units';
 
 interface LumberCutSvgProps {
   result: LumberCutResult;
@@ -77,7 +82,7 @@ export default function LumberCutSvg({ result, unit }: LumberCutSvgProps) {
       data-testid="lumber-cut-svg"
       viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
       role="img"
-      aria-label={`Lumber cut list and 1D board nesting diagram for ${input.widthFt}x${input.lengthFt} ft raised bed`}
+      aria-label={`Lumber cut list and 1D board nesting diagram for ${formatBedDims(input.widthFt, input.lengthFt, unit)} raised bed`}
       className="w-full h-auto block select-none"
     >
       <defs>

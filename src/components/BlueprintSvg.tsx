@@ -5,21 +5,21 @@ import {
   formatFlow,
   formatNominalLumberLabel,
 } from '../core/units';
+import {
+  BLUEPRINT_RULER_SIZE,
+  BLUEPRINT_VIEW_H,
+  BLUEPRINT_VIEW_W,
+  computeBlueprintLayout,
+} from '../lib/blueprint-interaction';
 
 interface BlueprintSvgProps {
   result: DripGridResult;
   unit: UnitSystem;
 }
 
-const VIEW_W = 920;
-const VIEW_H = 560;
-const RULER_SIZE = 22;
-
-// Safe drafting bay leaving clean margins for left supply label, top dim line, and right callouts
-const BAY_X = 204;
-const BAY_Y = 74;
-const BAY_W = 498;
-const BAY_H = 382;
+const VIEW_W = BLUEPRINT_VIEW_W;
+const VIEW_H = BLUEPRINT_VIEW_H;
+const RULER_SIZE = BLUEPRINT_RULER_SIZE;
 
 export default function BlueprintSvg({ result, unit }: BlueprintSvgProps) {
   const {
@@ -48,16 +48,8 @@ export default function BlueprintSvg({ result, unit }: BlueprintSvgProps) {
 
   const isCustomShape = bedShape === 'l-shape' || bedShape === 'u-shape';
 
-  // Proportional scale fitting any bed aspect ratio cleanly inside the drafting bay
-  const pxPerIn = Math.min(BAY_W / externalLengthIn, BAY_H / externalWidthIn);
-  const bedPxW = externalLengthIn * pxPerIn;
-  const bedPxH = externalWidthIn * pxPerIn;
-
-  const bedX = BAY_X + (BAY_W - bedPxW) / 2;
-  const bedY = BAY_Y + (BAY_H - bedPxH) / 2;
-
-  const ox = (xIn: number) => bedX + xIn * pxPerIn;
-  const oy = (yIn: number) => bedY + yIn * pxPerIn;
+  // Proportional scale & bed coordinates shared with interactive overlay
+  const { pxPerIn, bedPxW, bedPxH, bedX, bedY, ox, oy } = computeBlueprintLayout(result);
   const polyPath = (pts: [number, number][]) =>
     pts.map(([x, y], idx) => `${idx === 0 ? 'M' : 'L'} ${ox(x).toFixed(2)} ${oy(y).toFixed(2)}`).join(' ') + ' Z';
   const outerPathD = polyPath(outerPolygonIn);

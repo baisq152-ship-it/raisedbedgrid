@@ -165,7 +165,7 @@ export default function ZoneRuntimeSvg({ result, unit }: ZoneRuntimeSvgProps) {
 
         <rect x="48" y="204" width="114" height="42" rx="6" fill="#FAF9F5" stroke="#1E3A2F" strokeWidth="1.3" />
         <text x="105" y="222" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#1C2520">
-          200-Mesh + 25 PSI
+          {unit === 'metric' ? '200-Mesh + 1.7 bar' : '200-Mesh + 25 PSI'}
         </text>
         <text x="105" y="236" textAnchor="middle" fontSize="10" fill="#5A645E" className="font-mono-num">
           {trunkLabel}
@@ -308,7 +308,9 @@ export default function ZoneRuntimeSvg({ result, unit }: ZoneRuntimeSvgProps) {
               {bed.cycleSoak.mitigation === 'cycle-soak'
                 ? `${bed.cycleSoak.cycleCount}×${bed.cycleSoak.minutesPerCycle}m soak`
                 : bed.cycleSoak.mitigation === 'reduce-rate'
-                  ? 'reduce GPH/grid'
+                  ? unit === 'metric'
+                    ? 'reduce L/h/grid'
+                    : 'reduce GPH/grid'
                   : `${bed.minutesPerSession}m/cyc`}
             </text>
           </g>
@@ -407,7 +409,11 @@ export default function ZoneRuntimeSvg({ result, unit }: ZoneRuntimeSvgProps) {
       <g transform={`translate(${(VIEW_W - 500) / 2}, ${VIEW_H - 40})`}>
         <rect x="0" y="0" width="500" height="28" rx="6" fill="#FAF9F5" stroke="#DDD7CC" strokeWidth="1" />
         <text x="16" y="18" fontSize="11" fill="#1C2520" className="font-mono-num">
-          Total: {formatFlow(totalZoneFlowGph, unit)} ({result.totalZoneFlowGpm} GPM)
+          Total: {formatFlow(totalZoneFlowGph, unit)} (
+          {unit === 'metric'
+            ? `${(result.totalZoneFlowGpm * 3.785411784).toFixed(1)} L/min`
+            : `${result.totalZoneFlowGpm} GPM`}
+          )
         </text>
         <line x1="210" y1="6" x2="210" y2="22" stroke="#DDD7CC" />
         <text x="224" y="18" fontSize="11" fill="#1C2520" className="font-mono-num">

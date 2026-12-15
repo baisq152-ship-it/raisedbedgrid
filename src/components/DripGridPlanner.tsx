@@ -53,6 +53,14 @@ import {
   useCustomPartPrices,
 } from '../lib/price-store';
 import type { PartId } from '../data/parts-catalog';
+import {
+  formatEditableFeetValue,
+  formatEditableInchesValue,
+  getDripDimensionBounds,
+  parseEditableFeetInput,
+  parseEditableInchesInput,
+} from '../lib/blueprint-interaction';
+import BlueprintInteractiveOverlay from './BlueprintInteractiveOverlay';
 import BlueprintSvg from './BlueprintSvg';
 import DownloadPngButton from './DownloadPngButton';
 import RelatedToolsBar from './RelatedToolsBar';
@@ -73,6 +81,90 @@ const DEFAULT_INPUT: DripGridInput = {
 function sliderStyle(value: number, min: number, max: number): CSSProperties {
   const pct = ((value - min) / (max - min)) * 100;
   return { '--slider-pct': `${Math.max(0, Math.min(100, pct))}%` } as CSSProperties;
+}
+
+interface EditableSidebarValueProps {
+  testId: string;
+  ariaLabel: string;
+  displayLabel: string;
+  rawEditValue: string;
+  unitSuffix: string;
+  onCommit: (raw: string) => void;
+}
+
+function EditableSidebarValue({
+  testId,
+  ariaLabel,
+  displayLabel,
+  rawEditValue,
+  unitSuffix,
+  onCommit,
+}: EditableSidebarValueProps) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(rawEditValue);
+  const cancelledRef = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (editing && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [editing]);
+
+  if (editing) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-[5px] border border-[#1E3A2F] bg-white px-1.5 py-0.5 font-mono-num">
+        <input
+          ref={inputRef}
+          type="text"
+          inputMode="decimal"
+          value={draft}
+          aria-label={ariaLabel}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => {
+            if (cancelledRef.current) {
+              cancelledRef.current = false;
+              setEditing(false);
+              return;
+            }
+            onCommit(draft);
+            setEditing(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              onCommit(draft);
+              setEditing(false);
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              cancelledRef.current = true;
+              setEditing(false);
+            }
+          }}
+          className="w-12 bg-transparent text-right text-[13px] font-semibold text-[#1C2520] focus:outline-none"
+        />
+        <span className="text-[11px] text-[#5A645E]">{unitSuffix}</span>
+      </span>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      aria-label={ariaLabel}
+      title="Click to enter exact value"
+      onClick={() => {
+        cancelledRef.current = false;
+        setDraft(rawEditValue);
+        setEditing(true);
+      }}
+      className="cursor-text rounded-[4px] border border-dashed border-[#DDD7CC] px-1.5 py-0.5 font-mono-num font-semibold text-[#1C2520] transition-colors hover:border-[#1E3A2F] hover:bg-white focus-visible:border-[#1E3A2F] focus:outline-none"
+    >
+      {displayLabel}
+    </button>
+  );
 }
 
 export interface DripGridPlannerProps {
@@ -260,6 +352,66 @@ export default function DripGridPlanner({
       ? Math.max(1.5, Math.min(4.5, input.lengthFt - 2, input.widthFt - 2))
       : Math.max(1.5, Math.min(4, (input.lengthFt - 2) / 2, input.widthFt - 2));
 
+  const handleSetLengthFt = useCallback(
+    (nextFt: number) => {
+      setInput((prev) => {
+        const shape = prev.bedShape ?? 'rectangle';
+        const b = getDripDimensionBounds(shape, nextFt, prev.widthFt);
+        const clampedL = Math.min(b.maxLen, Math.max(b.minLen, nextFt));
+        const nextBounds = getDripDimensionBounds(shape, clampedL, prev.widthFt);
+        const currentArm = prev.armWidthFt ?? 3;
+        return {
+          ...prev,
+          lengthFt: clampedL,
+          armWidthFt: shape === 'rectangle' ? prev.armWidthFt : Math.min(currentArm, nextBounds.maxArm),
+        };
+      });
+    },
+    [setInput]
+  );
+
+  const handleSetWidthFt = useCallback(
+    (nextFt: number) => {
+      setInput((prev) => {
+        const shape = prev.bedShape ?? 'rectangle';
+        const b = getDripDimensionBounds(shape, prev.lengthFt, nextFt);
+        const clampedW = Math.min(b.maxWid, Math.max(b.minWid, nextFt));
+        const nextBounds = getDripDimensionBounds(shape, prev.lengthFt, clampedW);
+        const currentArm = prev.armWidthFt ?? 3;
+        return {
+          ...prev,
+          widthFt: clampedW,
+          armWidthFt: shape === 'rectangle' ? prev.armWidthFt : Math.min(currentArm, nextBounds.maxArm),
+        };
+      });
+    },
+    [setInput]
+  );
+
+  const handleSetArmWidthFt = useCallback(
+    (nextFt: number) => {
+      setInput((prev) => {
+        const shape = prev.bedShape ?? 'rectangle';
+        const b = getDripDimensionBounds(shape, prev.lengthFt, prev.widthFt);
+        return {
+          ...prev,
+          armWidthFt: Math.min(b.maxArm, Math.max(b.minArm, nextFt)),
+        };
+      });
+    },
+    [setInput]
+  );
+
+  const handleSetHeightIn = useCallback(
+    (nextIn: number) => {
+      setInput((prev) => ({
+        ...prev,
+        heightIn: Math.round(Math.min(36, Math.max(6, nextIn))),
+      }));
+    },
+    [setInput]
+  );
+
   const handleShapeSelect = (nextShape: BedShape) => {
     setInput((prev) => {
       if (nextShape === 'l-shape') {
@@ -436,9 +588,17 @@ export default function DripGridPlanner({
                   <label htmlFor="bed-length" className="font-medium text-[#1C2520]">
                     Length:
                   </label>
-                  <span className="font-mono-num font-semibold text-[#1C2520]">
-                    {formatLength(input.lengthFt, unit)}
-                  </span>
+                  <EditableSidebarValue
+                    testId="sidebar-edit-length"
+                    ariaLabel="Edit bed length"
+                    displayLabel={formatLength(input.lengthFt, unit)}
+                    rawEditValue={formatEditableFeetValue(input.lengthFt, unit)}
+                    unitSuffix={unit === 'metric' ? 'cm' : 'ft'}
+                    onCommit={(raw) => {
+                      const parsed = parseEditableFeetInput(raw, unit, minLen, 24);
+                      if (parsed !== null) handleSetLengthFt(parsed);
+                    }}
+                  />
                 </div>
                 <input
                   id="bed-length"
@@ -448,9 +608,7 @@ export default function DripGridPlanner({
                   step={0.5}
                   value={input.lengthFt}
                   style={sliderStyle(input.lengthFt, minLen, 24)}
-                  onChange={(e) =>
-                    setInput((prev) => ({ ...prev, lengthFt: Number(e.target.value) }))
-                  }
+                  onChange={(e) => handleSetLengthFt(Number(e.target.value))}
                   className="bp-slider"
                 />
               </div>
@@ -461,9 +619,17 @@ export default function DripGridPlanner({
                   <label htmlFor="bed-width" className="font-medium text-[#1C2520]">
                     Width:
                   </label>
-                  <span className="font-mono-num font-semibold text-[#1C2520]">
-                    {formatLength(input.widthFt, unit)}
-                  </span>
+                  <EditableSidebarValue
+                    testId="sidebar-edit-width"
+                    ariaLabel="Edit bed width"
+                    displayLabel={formatLength(input.widthFt, unit)}
+                    rawEditValue={formatEditableFeetValue(input.widthFt, unit)}
+                    unitSuffix={unit === 'metric' ? 'cm' : 'ft'}
+                    onCommit={(raw) => {
+                      const parsed = parseEditableFeetInput(raw, unit, minWid, maxWid);
+                      if (parsed !== null) handleSetWidthFt(parsed);
+                    }}
+                  />
                 </div>
                 <input
                   id="bed-width"
@@ -473,9 +639,7 @@ export default function DripGridPlanner({
                   step={0.5}
                   value={input.widthFt}
                   style={sliderStyle(input.widthFt, minWid, maxWid)}
-                  onChange={(e) =>
-                    setInput((prev) => ({ ...prev, widthFt: Number(e.target.value) }))
-                  }
+                  onChange={(e) => handleSetWidthFt(Number(e.target.value))}
                   className="bp-slider"
                 />
               </div>
@@ -487,9 +651,17 @@ export default function DripGridPlanner({
                     <label htmlFor="bed-arm" className="font-medium text-[#1C2520]">
                       Arm Width:
                     </label>
-                    <span className="font-mono-num font-semibold text-[#1C2520]">
-                      {formatLength(result.armWidthFt, unit)}
-                    </span>
+                    <EditableSidebarValue
+                      testId="sidebar-edit-arm"
+                      ariaLabel="Edit arm width"
+                      displayLabel={formatLength(result.armWidthFt, unit)}
+                      rawEditValue={formatEditableFeetValue(result.armWidthFt, unit)}
+                      unitSuffix={unit === 'metric' ? 'cm' : 'ft'}
+                      onCommit={(raw) => {
+                        const parsed = parseEditableFeetInput(raw, unit, 1.5, maxArm);
+                        if (parsed !== null) handleSetArmWidthFt(parsed);
+                      }}
+                    />
                   </div>
                   <input
                     id="bed-arm"
@@ -499,9 +671,7 @@ export default function DripGridPlanner({
                     step={0.5}
                     value={result.armWidthFt}
                     style={sliderStyle(result.armWidthFt, 1.5, Math.max(2, maxArm))}
-                    onChange={(e) =>
-                      setInput((prev) => ({ ...prev, armWidthFt: Number(e.target.value) }))
-                    }
+                    onChange={(e) => handleSetArmWidthFt(Number(e.target.value))}
                     className="bp-slider"
                   />
                   {activeShape === 'u-shape' && result.walkwayWidthFt !== null && (
@@ -521,9 +691,17 @@ export default function DripGridPlanner({
                   <label htmlFor="bed-height" className="font-medium text-[#1C2520]">
                     Height:
                   </label>
-                  <span className="font-mono-num font-semibold text-[#1C2520]">
-                    {formatInches(input.heightIn, unit)}
-                  </span>
+                  <EditableSidebarValue
+                    testId="sidebar-edit-height"
+                    ariaLabel="Edit bed height"
+                    displayLabel={formatInches(input.heightIn, unit)}
+                    rawEditValue={formatEditableInchesValue(input.heightIn, unit)}
+                    unitSuffix={unit === 'metric' ? 'cm' : 'in'}
+                    onCommit={(raw) => {
+                      const parsed = parseEditableInchesInput(raw, unit, 6, 36);
+                      if (parsed !== null) handleSetHeightIn(parsed);
+                    }}
+                  />
                 </div>
                 <input
                   id="bed-height"
@@ -533,9 +711,7 @@ export default function DripGridPlanner({
                   step={1}
                   value={input.heightIn}
                   style={sliderStyle(input.heightIn, 6, 36)}
-                  onChange={(e) =>
-                    setInput((prev) => ({ ...prev, heightIn: Number(e.target.value) }))
-                  }
+                  onChange={(e) => handleSetHeightIn(Number(e.target.value))}
                   className="bp-slider"
                 />
               </div>
@@ -783,7 +959,19 @@ export default function DripGridPlanner({
 
           {/* Responsive SVG Drafting Canvas */}
           <div ref={svgStageRef} className="print-svg-stage bg-white p-2 sm:p-3">
-            <BlueprintSvg result={result} unit={unit} />
+            <div className="relative">
+              <BlueprintSvg result={result} unit={unit} />
+              <BlueprintInteractiveOverlay
+                result={result}
+                unit={unit}
+                onChangeLength={handleSetLengthFt}
+                onChangeWidth={handleSetWidthFt}
+                onChangeArmWidth={handleSetArmWidthFt}
+              />
+            </div>
+          </div>
+          <div className="no-print border-t border-[#EAE6DD] bg-[#FAF9F5]/70 px-4 py-1.5 text-[11.5px] text-[#5A645E]">
+            Tip: Drag bed edges or click any dimension to enter exact measurements.
           </div>
         </div>
       </section>
